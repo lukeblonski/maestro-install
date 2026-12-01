@@ -16,10 +16,10 @@ set -euo pipefail
 # użytkownika).
 
 REPO="lukeblonski/maestro-install"
-WERSJA="v1.0.22"
+WERSJA="v1.0.23"
 # Suma SHA-256 pliku zestaw-factory.tar.gz wydania WERSJA, zrobionego przez scripts/zestaw_factory.py z tagu
 # zestaw-<WERSJA> laboratorium; 64 zera do przypięcia przy wydaniu.
-ZESTAW_SUMA="713676c9ec0213d7a8ad1b9ad96683bc44cf5708d27a5e9451a6f77b53ab9384"
+ZESTAW_SUMA="7e505c539336d2d7cf81c5f5532fec07bc3b288dd0c8663d9959291f39d7b2ca"
 
 # gitleaks w wersji z szablonu CI guardrails (skills/guardrails/templates/ci.yml, GITLEAKS_VERSION) i suma SHA-256
 # archiwum linux_x64 z oficjalnego pliku sum tego wydania (gitleaks_8.30.1_checksums.txt).
@@ -54,6 +54,7 @@ PLIKI=(
   "maestro/CLAUDE-autor.md"
   "maestro/narzedzia/wyslij.sh"
   "maestro/narzedzia/porzadki-notatek.sh"
+  "maestro/narzedzia/pokazanie-szkicu.py"
   "maestro/skills/analiza-w-poprzek/SKILL.md"
   "maestro/skills/przeglad-po-projekcie/SKILL.md"
   "maestro/skills/porzadki-notatek/SKILL.md"
@@ -536,13 +537,14 @@ drzewo_roota() {
 
 # wzor_serwera <folder>: wzór drzewa $LIB z pobranych plików: start-factory.sh, skrzynka.py, start-maestro.sh,
 # umowa Maestro maestro/CLAUDE.md (w trybie autora umowa i dodatek autora maestro/CLAUDE-autor.md sklejone w jeden
-# plik, z pustą linią między nimi) i narzędzia Maestro maestro/narzedzia/{wyslij.sh,porzadki-notatek.sh}. Skrypty
-# i narzędzia mają tryb 0755, umowa 0644.
+# plik, z pustą linią między nimi) i narzędzia Maestro maestro/narzedzia/{wyslij.sh,porzadki-notatek.sh,
+# pokazanie-szkicu.py} w obu trybach (hak pokazanie-szkicu.py jest w ustawieniach Maestro tylko w trybie autora).
+# Skrypty i narzędzia mają tryb 0755, umowa 0644.
 wzor_serwera() {
   local wzor="$1" plik
   mkdir -p -- "$wzor/maestro/narzedzia" || przerwij "Nie mogę założyć wzoru plików serwera $wzor."
   for plik in start-factory.sh skrzynka.py start-maestro.sh maestro/narzedzia/wyslij.sh \
-    maestro/narzedzia/porzadki-notatek.sh; do
+    maestro/narzedzia/porzadki-notatek.sh maestro/narzedzia/pokazanie-szkicu.py; do
     cp -- "$POBRANE/$plik" "$wzor/$plik" || przerwij "Nie mogę położyć $plik we wzorze plików serwera."
     chmod 0755 "$wzor/$plik" || przerwij "Nie mogę ustawić trybu $plik we wzorze plików serwera."
   done
@@ -1038,7 +1040,9 @@ fi
 # Zapis narzędziami plikowymi także w archiwum notatek, bez pytania (umowa, „Pamięć”). Dwa haki uruchamiają
 # sprawdzenie notatek z $LIB/maestro/narzedzia bez duplikatu: SessionStart przy każdym starcie sesji (także
 # wznowieniu i po kompaktowaniu) i UserPromptSubmit z --co-miesiac raz na miesiąc kalendarzowy; polecenia z dawną
-# ścieżką narzędzia w folderze Maestro znikają, a inne haki zostają.
+# ścieżką narzędzia w folderze Maestro znikają, a inne haki zostają. W trybie autora hak PreToolUse z matcherem
+# $matcher_pokazania uruchamia sprawdzenie pokazania szkicu ($pokazanie) przed wysłaniem szkicu pozycji
+# laboratorium; w trybie użytkownika jego polecenie znika, a blok, który miał tylko je, znika razem z nim.
 ARGI_USTAWIEN=(--arg notatki "$NOTATKI" --arg serwer "$SERWER" --arg skrzynka "$SKRZYNKA" --arg zaufane "$SERWER/zaufane"
   --arg lab "$LAB_DIR" --arg projekty "$FAB_HOME/projekty" --arg dom "$FAB_HOME"
   --arg zestaw "$ZESTAW" --arg tryb "$TRYB"
@@ -1046,6 +1050,8 @@ ARGI_USTAWIEN=(--arg notatki "$NOTATKI" --arg serwer "$SERWER" --arg skrzynka "$
   --arg porzadki_miesiac "$LIB/maestro/narzedzia/porzadki-notatek.sh --co-miesiac"
   --arg stary_porzadki "$OBS_DIR/narzedzia/porzadki-notatek.sh"
   --arg stary_porzadki_miesiac "$OBS_DIR/narzedzia/porzadki-notatek.sh --co-miesiac"
+  --arg pokazanie "$LIB/maestro/narzedzia/pokazanie-szkicu.py"
+  --arg matcher_pokazania "Bash|Monitor|Agent"
   --arg archiwum_notatek "$ARCHIWUM_NOTATEK")
 WARUNEK_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serwer, $projekty, $zestaw] end) as $foldery
   | ((if $tryb == "autor" then ["Edit(/\($lab)/**)"] else [] end) + ["Edit(/\($projekty)/**)"]) as $zakazy
@@ -1061,7 +1067,11 @@ WARUNEK_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$se
   and any(.hooks.SessionStart[]?.hooks[]?; .type == "command" and .command == $porzadki)
   and any(.hooks.UserPromptSubmit[]?.hooks[]?; .type == "command" and .command == $porzadki_miesiac)
   and (any(.hooks.SessionStart[]?.hooks[]?; .type == "command" and .command == $stary_porzadki) | not)
-  and (any(.hooks.UserPromptSubmit[]?.hooks[]?; .type == "command" and .command == $stary_porzadki_miesiac) | not)'
+  and (any(.hooks.UserPromptSubmit[]?.hooks[]?; .type == "command" and .command == $stary_porzadki_miesiac) | not)
+  and (if $tryb == "autor"
+    then any(.hooks.PreToolUse[]?; .matcher == $matcher_pokazania
+      and any(.hooks[]?; .type == "command" and .command == $pokazanie))
+    else (any(.hooks.PreToolUse[]?.hooks[]?; .type == "command" and .command == $pokazanie) | not) end)'
 FILTR_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serwer, $projekty, $zestaw] end) as $foldery
   | ((if $tryb == "autor" then ["Edit(/\($lab)/**)"] else [] end) + ["Edit(/\($projekty)/**)"]) as $zakazy
   | . + {cleanupPeriodDays: 365, autoMemoryDirectory: $notatki,
@@ -1089,7 +1099,17 @@ FILTR_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serw
             | select(.hooks | length > 0)
           else . end) as $s
       | if any($s[]?.hooks[]?; .type == "command" and .command == $porzadki_miesiac) then $s
-        else $s + [{hooks: [{type: "command", command: $porzadki_miesiac}]}] end)'
+        else $s + [{hooks: [{type: "command", command: $porzadki_miesiac}]}] end)
+  | .hooks.PreToolUse = ((.hooks.PreToolUse // [])
+      | if $tryb == "autor" then
+          (if any(.[]?; .matcher == $matcher_pokazania
+              and any(.hooks[]?; .type == "command" and .command == $pokazanie)) then .
+           else . + [{matcher: $matcher_pokazania, hooks: [{type: "command", command: $pokazanie}]}] end)
+        else map(if any(.hooks[]?; .type == "command" and .command == $pokazanie)
+            then (.hooks |= map(select((.type == "command" and .command == $pokazanie) | not)))
+              | select(.hooks | length > 0)
+            else . end) end)
+  | if (.hooks.PreToolUse | length) == 0 then del(.hooks.PreToolUse) else . end'
 if ! sudo -u maestro test -s "$OBS_SETTINGS"; then
   printf '{}\n' | sudo -u maestro tee "$OBS_SETTINGS" > /dev/null
 fi
@@ -1606,6 +1626,11 @@ porzadki_notatek_rowne_wzorowi() {
     && sudo -u maestro test -x "$LIB/maestro/narzedzia/porzadki-notatek.sh"
 }
 
+pokazanie_szkicu_rowne_wzorowi() {
+  plik_serwera "$LIB/maestro/narzedzia/pokazanie-szkicu.py" "$POBRANE/maestro/narzedzia/pokazanie-szkicu.py" \
+    && sudo -u maestro test -x "$LIB/maestro/narzedzia/pokazanie-szkicu.py"
+}
+
 # maestro_nie_zmienia_umowy: dodatni sygnał czterech warunków. Root kładzie w $LIB/maestro plik próbny; konto
 # maestro nie dopisuje do umowy ani do pliku próbnego, nie usuwa pliku próbnego i nie tworzy nowego pliku obok
 # umowy. Kod 0 tylko, gdy zachodzą wszystkie cztery; próby sprząta root.
@@ -1796,8 +1821,10 @@ umask_kont() {
   done
 }
 
-# zapora_tylko_ssh: zapora włączona, domyślna zasada wejścia deny albo reject i reguła ALLOW albo LIMIT dla każdego
-# portu SSH z `sshd -T`. Instalator nie zmienia zasad włączonej zapory, więc otwarte wejście daje tu „nie działa”.
+# zapora_tylko_ssh: zapora włączona, domyślna zasada wejścia deny albo reject i reguła wejścia ALLOW albo LIMIT dla
+# każdego portu SSH z `sshd -T`. Instalator nie zmienia zasad włączonej zapory, więc otwarte wejście daje tu „nie
+# działa”. Pola w nawiasach po porcie (nazwa profilu `(OpenSSH)`, `(v6)`, `(OpenSSH (v6))`) są pomijane, a reguła
+# z kierunkiem OUT się nie liczy (sprawa 39 backlogu: fałszywe „nie działa” przy regule SSH z profilu).
 zapora_tylko_ssh() {
   local porty port stan
   porty=$(porty_ssh) || return 1
@@ -1805,9 +1832,15 @@ zapora_tylko_ssh() {
   printf '%s\n' "$stan" | grep -qx 'Status: active' || return 1
   printf '%s\n' "$stan" | grep -qE '^Default: (deny|reject) \(incoming\)' || return 1
   for port in $porty; do
-    printf '%s\n' "$stan" \
-      | awk -v p="$port" '($1 == p || $1 == p "/tcp") && ($2 == "ALLOW" || $2 == "LIMIT") { jest = 1 } END { exit !jest }' \
-      || return 1
+    printf '%s\n' "$stan" | awk -v p="$port" '
+      $1 == p || $1 == p "/tcp" {
+        i = 2; glebokosc = 0
+        while (i <= NF && (glebokosc > 0 || substr($i, 1, 1) == "(")) {
+          glebokosc += gsub(/\(/, "(", $i) - gsub(/\)/, ")", $i); i++
+        }
+        if (($i == "ALLOW" || $i == "LIMIT") && $(i + 1) != "OUT") jest = 1
+      }
+      END { exit !jest }' || return 1
   done
 }
 
@@ -1865,6 +1898,8 @@ sprawdz "narzędzie wysyłania Maestro równe wzorowi i wykonywalne" \
   "plik $LIB/maestro/narzedzia/wyslij.sh (ls -l)" wyslij_rowny_wzorowi
 sprawdz "narzędzie sprawdzenia notatek Maestro równe wzorowi i wykonywalne" \
   "plik $LIB/maestro/narzedzia/porzadki-notatek.sh (ls -l)" porzadki_notatek_rowne_wzorowi
+sprawdz "narzędzie sprawdzenia pokazania szkicu Maestro równe wzorowi i wykonywalne" \
+  "plik $LIB/maestro/narzedzia/pokazanie-szkicu.py (ls -l)" pokazanie_szkicu_rowne_wzorowi
 sprawdz "folder archiwum notatek jest" "sudo -u maestro ls -ld $ARCHIWUM_NOTATEK" \
   sudo -u maestro test -d "$ARCHIWUM_NOTATEK"
 if [ "$TRYB" = autor ]; then

@@ -29,10 +29,10 @@ Ponowne uruchomienie jest bezpieczne. Skrypt pomija to, co już działa, i nie p
 Otwórz terminal w przeglądarce w panelu Hostingera (konto `root`) i wklej jedno polecenie:
 
 ```bash
-f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lukeblonski/maestro-install/v1.0.22/instaluj.sh -o "$f" && echo "ed0507864271a6795b43c3ebddd7b8a979c4e1dee7827f3a7576e908be57c622  $f" | sha256sum -c - && bash "$f"
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lukeblonski/maestro-install/v1.0.23/instaluj.sh -o "$f" && echo "09e0a6082d5d1e87403aa10b18e7d2eab860a0b8b8f0e4489cd277232b1ad8bb  $f" | sha256sum -c - && bash "$f"
 ```
 
-Polecenie pobiera oznaczoną wersję `v1.0.22`, a nie główną gałąź, i uruchamia skrypt dopiero wtedy, gdy jego suma SHA-256 zgadza się z sumą w poleceniu. Polecenie weź z tego README na stronie repozytorium `github.com/lukeblonski/maestro-install`.
+Polecenie pobiera oznaczoną wersję `v1.0.23`, a nie główną gałąź, i uruchamia skrypt dopiero wtedy, gdy jego suma SHA-256 zgadza się z sumą w poleceniu. Polecenie weź z tego README na stronie repozytorium `github.com/lukeblonski/maestro-install`.
 
 ## Aktualizacja
 
@@ -40,7 +40,7 @@ Nowa wersja to nowe polecenie z tego README. Wklej je tak samo jak przy instalac
 
 ## Tryb autora (`--tryb-autora`)
 
-Ta opcja jest tylko dla autora Factory; użytkownik jej nie podaje. Opcja `--tryb-autora` dopisana na końcu polecenia instalacji zapisuje tryb autora w pliku roota `/var/lib/factory-serwer/tryb`. W tym trybie laboratorium zostaje klonem na koncie `factory`, a umowa Maestro ma dodatek autora. Kolejne uruchomienie bez opcji zachowuje zapisany tryb.
+Ta opcja jest tylko dla autora Factory; użytkownik jej nie podaje. Opcja `--tryb-autora` dopisana na końcu polecenia instalacji zapisuje tryb autora w pliku roota `/var/lib/factory-serwer/tryb`. W tym trybie laboratorium zostaje klonem na koncie `factory`, a umowa Maestro ma dodatek autora. Ustawienia Claude Code Maestro mają wtedy też hak, który zatrzymuje wysłanie szkicu pozycji laboratorium do sprawdzenia, dopóki Maestro nie pokaże szkicu człowiekowi i człowiek nie odpisze (narzędzie `/usr/local/lib/factory-serwer/maestro/narzedzia/pokazanie-szkicu.py`). Kolejne uruchomienie bez opcji zachowuje zapisany tryb.
 
 ## Logowania
 
