@@ -29,10 +29,10 @@ Ponowne uruchomienie jest bezpieczne. Skrypt pomija to, co już działa, i nie p
 Otwórz terminal w przeglądarce w panelu Hostingera (konto `root`) i wklej jedno polecenie:
 
 ```bash
-f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lukeblonski/maestro-install/v1.0.23/instaluj.sh -o "$f" && echo "09e0a6082d5d1e87403aa10b18e7d2eab860a0b8b8f0e4489cd277232b1ad8bb  $f" | sha256sum -c - && bash "$f"
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lukeblonski/maestro-install/v1.0.24/instaluj.sh -o "$f" && echo "3bc87afd7b6948e332c02c5df78c379e7457e63901a2c583b5e735b811e981d9  $f" | sha256sum -c - && bash "$f"
 ```
 
-Polecenie pobiera oznaczoną wersję `v1.0.23`, a nie główną gałąź, i uruchamia skrypt dopiero wtedy, gdy jego suma SHA-256 zgadza się z sumą w poleceniu. Polecenie weź z tego README na stronie repozytorium `github.com/lukeblonski/maestro-install`.
+Polecenie pobiera oznaczoną wersję `v1.0.24`, a nie główną gałąź, i uruchamia skrypt dopiero wtedy, gdy jego suma SHA-256 zgadza się z sumą w poleceniu. Polecenie weź z tego README na stronie repozytorium `github.com/lukeblonski/maestro-install`.
 
 ## Aktualizacja
 

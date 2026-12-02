@@ -25,6 +25,9 @@ ostatniej tury najnowszego wcześniejszego wyniku tej rozmowy w WYNIKI (wynik be
 pola licznik jego koszt, który był wtedy licznikiem). Gdy tura uruchomiła autopilota (autopilot.py --w-tle dopisuje do
 .autopilot-local/<id>/wyjscie.log), wykonawca czeka, aż wywołanie zwolni blokadę stan.lock (odczyt /proc/locks),
 potem wznawia tę samą rozmowę wiadomością o końcu autopilota i dopisuje kolejną turę do tego samego wyniku.
+Gdy tura bez autopilota skończyła się opisem do akceptacji bez części wspólnych wzoru w kolejności (uwaga_opisu,
+lista z ZNACZNIKI_OPISU folderu Factory), wykonawca wznawia rozmowę uwagą dla sesji, najwyżej MAKS_UWAG_OPISU razy na
+wiadomość; potem wynik ma kod 1 i powód z brakującymi częściami.
 
 Znacznik WYNIKI/<id>.start (pid i poczatek pracy) powstaje po blokadzie folderu i po założeniu folderu, więc znacznik
 bez folderu znaczy usunięty folder. Przy każdym wykonaj, po blokadzie folderu, wykonawca przenosi do ARCHIWUM
@@ -106,6 +109,9 @@ WZNOWIENIE = (
 LOG_AUTOPILOTA = "wyjscie.log"
 BLOKADA_AUTOPILOTA = "stan.lock"
 MAKS_WZNOWIEN = 30
+# Opis do akceptacji (uwaga_opisu): lista części wspólnych wzoru w folderze Factory i limit uwag na wiadomość.
+ZNACZNIKI_OPISU = "skills/impl-review/references/znaczniki.json"
+MAKS_UWAG_OPISU = 2
 # Sekundy: czekanie na start wywołania autopilota, odstęp sprawdzania jego startu i końca, czas na koniec claude.
 CZEKANIE_NA_START = 15
 ODSTEP_STARTU = 0.5
@@ -590,6 +596,67 @@ def zuzycie_tury(dane, poczatek, koniec):
     return zuzycie
 
 
+class BrakWzoruOpisu(Exception):
+    """Folder Factory nie ma czytelnej, niepustej listy czesci_wzoru: opisu nie ma z czym porównać."""
+
+
+def _etykieta(nazwa):
+    return f"**{nazwa}.**"
+
+
+def czesci_wzoru(factory):
+    """Nazwy części wspólnych wzoru opisu (czesci_wzoru z <factory>/ZNACZNIKI_OPISU), w kolejności wzoru."""
+    sciezka = os.path.join(factory, ZNACZNIKI_OPISU)
+    try:
+        with open(sciezka, encoding="utf-8") as plik:
+            czesci = json.load(plik).get("czesci_wzoru")
+    except (OSError, ValueError, AttributeError) as blad:
+        raise BrakWzoruOpisu(f"brak czytelnej listy części wzoru opisu w {sciezka}: {blad}") from None
+    if not (isinstance(czesci, list) and czesci and all(isinstance(c, str) and c.strip() for c in czesci)):
+        raise BrakWzoruOpisu(f"{sciezka} nie ma niepustej listy czesci_wzoru")
+    return czesci
+
+
+def uwaga_opisu(tekst, factory=FACTORY):
+    """Uwaga dla sesji, gdy jej wiadomość jest opisem do akceptacji (ma linię zaczynającą się od **Problem.** albo
+    **Przykład.** i co najmniej dwie części wzoru niżej) bez którejś części wspólnej wzoru albo z częściami w innej
+    kolejności; None dla zgodnego opisu i każdej innej wiadomości. Części to **Problem.**, a po nim czesci_wzoru folderu Factory jako **<nazwa>.** na
+    początku linii, w tej kolejności; inne linie między nimi wolno. Opis bez czytelnej listy części: BrakWzoruOpisu."""
+    if not isinstance(tekst, str):
+        return None
+    linie = tekst.splitlines()
+
+    def miejsce(etykieta):
+        return next((i for i, linia in enumerate(linie) if linia.startswith(etykieta)), None)
+
+    # impl-review F2: opisem jest też wiadomość bez jednej z tych dwóch etykiet, gdy ma co najmniej dwie części wzoru.
+    if miejsce(_etykieta("Problem")) is None and miejsce(_etykieta("Przykład")) is None:
+        return None
+    etykiety = [_etykieta("Problem")] + [_etykieta(nazwa) for nazwa in czesci_wzoru(factory)]
+    miejsca = {etykieta: miejsce(etykieta) for etykieta in etykiety}
+    brakuje = [etykieta for etykieta in etykiety if miejsca[etykieta] is None]
+    obecne = [etykieta for etykieta in etykiety if miejsca[etykieta] is not None]
+    if len(obecne) < 2:
+        return None
+    przestawione = any(miejsca[a] > miejsca[b] for a, b in zip(obecne, obecne[1:]))
+    if not brakuje and not przestawione:
+        return None
+    braki = []
+    if brakuje:
+        braki.append("Brakuje części: " + ", ".join(brakuje))
+    if przestawione:
+        braki.append("Części stoją w innej kolejności niż we wzorze.")
+    return ("Twój opis do akceptacji nie trafił do właściciela, bo nie ma wszystkich części wspólnych wzoru w "
+            "kolejności. " + " ".join(braki) + " Napisz cały opis od nowa, z każdą częścią w linii zaczynającej się "
+            "od jej etykiety, w tej kolejności: " + ", ".join(etykiety) + " Resztę odpowiedzi (pytanie do "
+            "właściciela i linie po nim) zostaw jak w poprzedniej.")
+
+
+def powod_opisu(uwaga):
+    """Powód końca pracy, gdy opis nadal nie ma części wzoru po MAKS_UWAG_OPISU uwagach."""
+    return f"opis do akceptacji nie wyszedł do właściciela po {MAKS_UWAG_OPISU} uwagach dla sesji; ostatnia: {uwaga}"
+
+
 def tura(folder, tekst, rozmowa, nowa, log, biezacy):
     """Jedna tura claude -p w folderze; tekst na stdin. (tura do wyniku, session_id albo None, powód błędu albo
     None). biezacy["proces"] trzyma proces, żeby sygnał mógł go zakończyć."""
@@ -676,9 +743,10 @@ def wykonaj(id_wiadomosci):
         wynik["rozmowa"] = rozmowa
         tekst = dane["tekst"]
         poprzedni = 0 if nowa else poprzedni_licznik(rozmowa, id_wiadomosci)
-        for numer in range(MAKS_WZNOWIEN + 1):
+        wznowienia = uwagi = 0
+        while True:
             przed = stan_logow(folder)
-            wpis, sesja, blad = tura(folder, tekst, rozmowa, nowa and numer == 0, log, biezacy)
+            wpis, sesja, blad = tura(folder, tekst, rozmowa, nowa and not wynik["tury"], log, biezacy)
             wpis["koszt"] = koszt_tury(wpis["licznik"], poprzedni)
             poprzedni = wpis["licznik"]
             wynik["tury"].append(wpis)
@@ -689,14 +757,27 @@ def wykonaj(id_wiadomosci):
                 return KOD_BLAD
             zmienione = sorted(s for s, v in stan_logow(folder).items() if przed.get(s) != v)
             if not zmienione:
-                wynik["kod"] = 0
-                return 0
-            if numer == MAKS_WZNOWIEN:
-                break
+                # Opis do akceptacji bez części wzoru wraca do sesji, zanim wynik trafi do Maestro.
+                try:
+                    uwaga = uwaga_opisu(wpis["tekst"], FACTORY)
+                except BrakWzoruOpisu as brak:
+                    wynik.update(kod=KOD_BLAD, powod=str(brak))
+                    return KOD_BLAD
+                if uwaga is None:
+                    wynik["kod"] = 0
+                    return 0
+                if uwagi == MAKS_UWAG_OPISU:
+                    wynik.update(kod=KOD_BLAD, powod=powod_opisu(uwaga))
+                    return KOD_BLAD
+                uwagi += 1
+                tekst = uwaga
+                continue
+            if wznowienia == MAKS_WZNOWIEN:
+                wynik.update(kod=KOD_BLAD, powod=f"limit {MAKS_WZNOWIEN} wznowień po autopilocie")
+                return KOD_BLAD
+            wznowienia += 1
             czekaj_na_autopilota(folder)
             tekst = WZNOWIENIE.format(log=", ".join(zmienione))
-        wynik.update(kod=KOD_BLAD, powod=f"limit {MAKS_WZNOWIEN} wznowień po autopilocie")
-        return KOD_BLAD
     except Przerwanie as przerwanie:
         wynik["kod"] = 128 + przerwanie.numer
         wynik["powod"] = f"praca przerwana: {przerwanie}"

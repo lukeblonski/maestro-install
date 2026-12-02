@@ -85,6 +85,7 @@ Na koniec przebiegu Maestro pisze człowiekowi jedną wiadomość:
 - co się stało: zmiana i jej wynik (`/home/factory/projekty/<projekt>/context/przebiegi/<zmiana>.md` i log ostatniego polecenia);
 - co obejrzeć i jak: pliki, polecenie albo adres. Wiersze `#### Manual` zmiany aplikacji nie idą do właściciela jako prośba o sprawdzenie;
 - co dalej: jedna rekomendacja;
+- decyzje agenta, które człowiek zobaczy, jednym zdaniem każda, albo „brak”: linie spod linii „pytania rozstrzygnięte przez agenta” z listy końca przebiegu sesji, po zmianie i po kawałku. Decyzji spoza tej listy Maestro nie dopisuje;
 - lista spraw rozstrzygniętych przez Maestro, jednym zdaniem każda, albo „brak”: linie z `rozstrzygnął: maestro` w `## Pytania do człowieka` i linie zatrzymań z `decyzja Maestro` albo `: maestro` w polu `zrobiono`, z `change.md` zmiany (po archiwum w `context/archive/`) i z `## Zatrzymania po archiwum` w pliku przebiegu, oraz sprawy z granicą „sam, daje znać”;
 - sprawy bezpieczeństwa załatwione przez agenta, jednym zdaniem każda, albo „brak”: zdania spod linii „sprawy bezpieczeństwa załatwione przez agenta” z listy końca przebiegu sesji, dosłownie. W trakcie budowy Maestro o nich nie pisze.
 

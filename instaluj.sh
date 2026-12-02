@@ -16,10 +16,10 @@ set -euo pipefail
 # użytkownika).
 
 REPO="lukeblonski/maestro-install"
-WERSJA="v1.0.23"
+WERSJA="v1.0.24"
 # Suma SHA-256 pliku zestaw-factory.tar.gz wydania WERSJA, zrobionego przez scripts/zestaw_factory.py z tagu
 # zestaw-<WERSJA> laboratorium; 64 zera do przypięcia przy wydaniu.
-ZESTAW_SUMA="7e505c539336d2d7cf81c5f5532fec07bc3b288dd0c8663d9959291f39d7b2ca"
+ZESTAW_SUMA="9ee290b24841343e2552400f90ad5cca840d68b7698f4f375b1935f62e94a4d4"
 
 # gitleaks w wersji z szablonu CI guardrails (skills/guardrails/templates/ci.yml, GITLEAKS_VERSION) i suma SHA-256
 # archiwum linux_x64 z oficjalnego pliku sum tego wydania (gitleaks_8.30.1_checksums.txt).

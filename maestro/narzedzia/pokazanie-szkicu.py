@@ -6,10 +6,10 @@ Wysyłka szkicu ma dwa rodzaje, liczone osobno:
   factory  Monitor albo Bash z wyslij.sh <plik>, gdzie plik to wiadomość JSON z folderem laboratorium, bez
            niepustego pola rozmowa i z tekstem, który zaczyna się od „sprawdź pozycję” (bez względu na wielkość
            liter; tekst, który tylko wspomina tę frazę, np. zapis zaakceptowanej pozycji, nie jest wysyłką szkicu);
-  agent    Agent, którego prompt wskazuje plik z notatki/szkice/ z sześcioma nazwami części wzoru; taki plik musi
+  agent    Agent, którego prompt wskazuje plik z notatki/szkice/ ze wszystkimi nazwami części wzoru; taki plik musi
            mieć też problem i tabelę przyczyn (zmiana co-zbuduje, C19), inaczej odmowa z powodem POWOD.
 Wysyłka rodzaju R przechodzi, gdy w zapisie rozmowy po ostatniej nieodmówionej wysyłce rodzaju R jest odpowiedź
-Maestro z sześcioma nazwami części wzoru, każdą na początku linii (jak nagłówki części szkicu), z częścią Problem na
+Maestro ze wszystkimi nazwami części wzoru, każdą na początku linii (jak nagłówki części szkicu), z częścią Problem na
 początku linii i z wierszem nagłówka tabeli przyczyn, a po niej wiadomość człowieka. Czytanie zapisu kończy się na
 bieżącym wywołaniu, więc wywołania zapisane po nim się nie liczą. Inaczej odmowa (permissionDecision deny) z powodem
 POWOD. Zdarzenie Monitora, raport agenta, wynik narzędzia i wstawki systemu nie są wiadomością człowieka.
@@ -30,7 +30,10 @@ LAB = "/home/factory/fabryka"
 SZKICE = "notatki/szkice/"
 NARZEDZIE = "wyslij.sh"
 FRAZA = "sprawdź pozycję"
-CZESCI = ("Na przykładzie", "Pod spodem", "Co się zmieni", "Czego nie wiem", "Granice", "Najbliżej konfliktu")
+# Części wzoru opisu pozycji laboratorium (skills/intent/references/co-zbuduje.md, „One pattern”): czesci_wzoru z
+# czesci_wzoru_laboratorium po Przykładzie (znaczniki.json); hak nie czyta plików Factory, więc ma własną kopię.
+CZESCI = ("Przykład", "Pod spodem", "Co się zmieni", "Po co w strategii", "Czego nie zbuduję", "Czego nie wiem",
+          "Granice")
 POWOD = "pokaż szkic według wzoru i poczekaj na odpowiedź"
 # Zmiana co-zbuduje (C19): szkic zaczyna się od problemu i tabeli przyczyn (wzór skills/intent/references/intent-block.md).
 PROBLEM = "Problem"
@@ -76,7 +79,7 @@ def wiadomosc_factory(tekst):
 
 
 def ma_czesci(tekst):
-    """Czy tekst ma sześć nazw części wzoru, każdą na początku linii."""
+    """Czy tekst ma wszystkie nazwy części wzoru, każdą na początku linii."""
     return isinstance(tekst, str) and all(wzor.search(tekst) for wzor in WZORY_CZESCI)
 
 
@@ -144,7 +147,7 @@ def rodzaj_wywolania(nazwa, wejscie, cwd, tresc_pliku, tresc_szkicu=czytaj_plik)
 
 
 def szkic_bez_tabeli(wejscie, cwd, tresc_szkicu=czytaj_plik):
-    """Ścieżka pliku szkicu (z sześcioma częściami wzoru) wskazanego agentowi, gdy żaden taki plik nie ma problemu i
+    """Ścieżka pliku szkicu (ze wszystkimi częściami wzoru) wskazanego agentowi, gdy żaden taki plik nie ma problemu i
     tabeli przyczyn; None, gdy któryś ma albo gdy wywołanie nie wskazuje pliku szkicu."""
     prompt = wejscie.get("prompt") if isinstance(wejscie, dict) else None
     if not isinstance(prompt, str):
@@ -279,7 +282,7 @@ def odmowa(rodzaj):
             "permissionDecisionReason": f"Zatrzymane: {POWOD}. {OPIS_RODZAJU[rodzaj]} rusza dopiero wtedy, gdy od "
                                         "poprzedniej takiej wysyłki pokazałeś człowiekowi w rozmowie szkic, który "
                                         f"zaczyna się od części {PROBLEM} i tabeli przyczyn z nagłówkiem {TABELA}, z "
-                                        f"sześcioma częściami wzoru ({', '.join(CZESCI)}), i człowiek odpisał."})
+                                        f"częściami wzoru ({', '.join(CZESCI)}), i człowiek odpisał."})
 
 
 def odmowa_tabeli(sciezka):
