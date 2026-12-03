@@ -35,6 +35,9 @@ FRAZA = "sprawdź pozycję"
 CZESCI = ("Przykład", "Pod spodem", "Co się zmieni", "Po co w strategii", "Czego nie zbuduję", "Czego nie wiem",
           "Granice")
 POWOD = "pokaż szkic według wzoru i poczekaj na odpowiedź"
+# Wywołanie, którego odmówił hak upoważnienia (narzedzia/upowaznienie.py, zmiana upowaznienie-na-noc), też nie jest
+# wysyłką: stałe fragmenty jego powodów odmowy (hak nie czyta tamtego programu, więc ma własną kopię).
+POWODY_ODMOWY = (POWOD, "program upoważnienia", "Zatrzymane: decyzja z upoważnienia")
 # Zmiana co-zbuduje (C19): szkic zaczyna się od problemu i tabeli przyczyn (wzór skills/intent/references/intent-block.md).
 PROBLEM = "Problem"
 KOLUMNY_TABELI = ("Problem", "Przyczyna", "Dowód", "Czym załatwiona")
@@ -190,7 +193,7 @@ def od_czlowieka(linia, tresc):
 
 def zdarzenia(sciezka, biezace_id, cwd):
     """Zdarzenia zapisu rozmowy po kolei: ("pokazanie",), ("czlowiek",), ("wysylka", rodzaj, id) i zbiór id wywołań,
-    których wynik ma powód odmowy tego programu."""
+    których wynik ma powód odmowy tego programu albo haka upoważnienia."""
     try:
         plik = open(sciezka, encoding="utf-8", errors="replace")
     except OSError as blad:
@@ -244,7 +247,7 @@ def zdarzenia(sciezka, biezace_id, cwd):
                     if isinstance(tresc, list):
                         for blok in tresc:
                             if isinstance(blok, dict) and blok.get("type") == "tool_result" \
-                                    and POWOD in tekst_wyniku(blok):
+                                    and any(powod in tekst_wyniku(blok) for powod in POWODY_ODMOWY):
                                 odmowione.add(blok.get("tool_use_id"))
                     if od_czlowieka(linia, tresc):
                         wynik.append(("czlowiek",))

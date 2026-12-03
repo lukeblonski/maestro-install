@@ -62,7 +62,7 @@ Za każdym razem te same miary z `context/foundation/strategia.md` (sekcja „Po
 - Koszt: USD na zmianę i na oddaną aplikację, z nieudanymi podejściami. Do tego koszt i zużycie każdej tury od poprzedniej analizy z tabeli `tury.py`: liczba tur, mediana kosztu tury i każda tura droższa niż dwukrotność mediany z przyczyną nazwaną z danych tury: zapis do pamięci podręcznej (tokeny i udział we wszystkich tokenach wejścia), długość przerwy od końca poprzedniej tury tej rozmowy, wznowienie po autopilocie (tura 2 i dalsza w wiadomości). Gdy danych tury brakuje (stary wynik bez pól zużycia), przyczyna jest „nieznana”, a nie zgadnięta. Pola zużycia (`usage`) mogą nie liczyć pracy podagentów, a `koszt` (z `total_cost_usd`) ją liczy, więc drogą turę z małym zużyciem tłumaczy też praca podagentów.
 - Czas: minuty kroków na zmianę i dni od akceptacji do pierwszego użycia.
 - Ratunki osobno od pytań-bramek: ratunek to naprawa albo odblokowanie poza bramkami (z plików zmian i dziennika Maestro), pytanie-bramka to pytanie z bramki zadane człowiekowi. Nigdy jedna liczba dla obu.
-- Zabezpieczenia: incydenty bezpieczeństwa i utraty danych, decyzje „pytaj mnie” bez pytania, zmiany intencji bez akceptacji.
+- Zabezpieczenia: incydenty bezpieczeństwa i utraty danych, decyzje „pytaj mnie” bez pytania, zmiany intencji bez akceptacji. Decyzje z upoważnienia na noc (linia `- decyzje z upoważnienia:` w `## Pytania do właściciela` pliku przebiegu zmiany, czyli linie z `rozstrzygnął: maestro` i cytatem `upoważnienie: „…”` w polu `granica`) to osobna liczba: nie liczą się jako decyzje „pytaj mnie” bez pytania.
 - Zakłady z miarami: dla każdego zakładu z tabeli strategii jego miara w zmianach od ostatniej analizy albo zdanie, że nie dało się jej policzyć.
 
 ## Wzór raportu

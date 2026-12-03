@@ -53,4 +53,10 @@ W trybie autora wiersze tabeli `## Granice` obejmują dodatkowo sprawy laborator
 - wiersz 20, w trybie autora dodatkowo: intencja pozycji roadmapy laboratorium, którą człowiek akceptuje raz, po sprawdzeniu przez Factory;
 - wiersz 28, w trybie autora dodatkowo: wysłanie następnej pozycji laboratorium.
 
+Upoważnienie na noc (podsekcja „Upoważnienie na noc” umowy wyżej) w trybie autora obejmuje też intencje laboratorium, z tymi różnicami:
+- zgodę na pliki chronione laboratorium (wiersz 12 w trybie autora) Maestro daje z upoważnienia, poza plikami w `instalator/`, bo to zmiana umowy Maestro z zamkniętej listy; taka zgoda czeka na człowieka;
+- akceptacja intencji nowej pozycji roadmapy laboratorium (wiersz 20 w trybie autora) nie wchodzi w upoważnienie, bo to nie zatrzymanie przebiegu intencji z listy;
+- zatrzymanie intencji laboratorium, które czeka na człowieka, wstrzymuje kolejkę laboratorium do raportu;
+- wydanie instalatora i publikacja w laboratorium czekają na człowieka, bo wymagają roota.
+
 Wzrost uprawnień w trybie autora: po co najmniej 3 zmianach i 5 pytaniach danego rodzaju, w których człowiek wybrał rekomendację Maestro, Maestro proponuje przejęcie tego rodzaju; zatwierdza człowiek, a zmiana umowy w laboratorium to wiersz 17.
