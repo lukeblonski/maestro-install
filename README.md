@@ -9,9 +9,9 @@ Jeden skrypt stawia na czystym serwerze Ubuntu wszystko, czego potrzebują Facto
 3. Instaluje Claude Code na obu kontach i dopisuje jego folder do ścieżki.
 4. Uruchamia Dockera bez roota na koncie `factory` i pobiera raz obraz przeglądarki do testów aplikacji (ok. 1 GB pobierania, 3,6 GB na dysku).
 5. Prowadzi logowania: Claude Maestro, Claude Factory, GitHub Factory.
-6. Zakłada folder Maestro z notatkami i archiwum oraz ustawia Claude Code Maestro (365 dni historii, pamięć w folderze Maestro, powiadomienia na telefon, Remote Control). Umowę z granicami i narzędzia Maestro kładzie w folderze roota `/usr/local/lib/factory-serwer`, którego konta nie zmienią. Dopisuje też hak, który zatrzymuje decyzję Maestro z upoważnienia człowieka, gdy człowiek nie potwierdził upoważnienia, pozycja jest spoza niego albo minął jego termin (narzędzie `/usr/local/lib/factory-serwer/maestro/narzedzia/upowaznienie.py`).
+6. Zakłada folder Maestro z notatkami i archiwum oraz ustawia Claude Code Maestro (5 lat historii rozmów, pamięć w folderze Maestro, powiadomienia na telefon, Remote Control). Umowę z granicami i narzędzia Maestro kładzie w folderze roota `/usr/local/lib/factory-serwer`, którego konta nie zmienią. Dopisuje też hak, który zatrzymuje decyzję Maestro z upoważnienia człowieka, gdy człowiek nie potwierdził upoważnienia, pozycja jest spoza niego albo minął jego termin (narzędzie `/usr/local/lib/factory-serwer/maestro/narzedzia/upowaznienie.py`).
 7. Włącza usługę systemu, która uruchamia sesję Maestro przy starcie serwera i po każdym jej zakończeniu.
-8. Włącza codzienne zadanie, które usuwa pliki archiwum Maestro starsze niż 365 dni. Notatki zostają.
+8. Włącza codzienne zadanie, które usuwa pliki archiwum Maestro starsze niż 5 lat (1825 dni). Notatki zostają.
 9. Pobiera archiwum plików Factory z tego samego wydania i sprawdza jego sumę zapisaną w skrypcie, zanim cokolwiek zmieni. Kładzie zestaw plików Factory w folderze roota `/usr/local/lib/factory`, a skille Factory w `/etc/claude-code/.claude/skills`. Konta `factory` i `maestro` je czytają, ale nie zmienią. W trybie autora zamiast tego klonuje laboratorium Factory na konto `factory`.
 10. Na końcu pokazuje listę sprawdzeń: każdy punkt „działa” albo „nie działa” z podpowiedzią, co sprawdzić.
 
@@ -29,10 +29,10 @@ Ponowne uruchomienie jest bezpieczne. Skrypt pomija to, co już działa, i nie p
 Otwórz terminal w przeglądarce w panelu Hostingera (konto `root`) i wklej jedno polecenie:
 
 ```bash
-f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lukeblonski/maestro-install/v1.0.25/instaluj.sh -o "$f" && echo "b95a72d03ac04d00e999399ccc3208801bda8e1eb9c3b954d94e748527466534  $f" | sha256sum -c - && bash "$f"
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/lukeblonski/maestro-install/v1.0.26/instaluj.sh -o "$f" && echo "8db238e6a48f38a781fb501ddbf236a3710229926f7d3807a8002dabe691a4f5  $f" | sha256sum -c - && bash "$f"
 ```
 
-Polecenie pobiera oznaczoną wersję `v1.0.25`, a nie główną gałąź, i uruchamia skrypt dopiero wtedy, gdy jego suma SHA-256 zgadza się z sumą w poleceniu. Polecenie weź z tego README na stronie repozytorium `github.com/lukeblonski/maestro-install`.
+Polecenie pobiera oznaczoną wersję `v1.0.26`, a nie główną gałąź, i uruchamia skrypt dopiero wtedy, gdy jego suma SHA-256 zgadza się z sumą w poleceniu. Polecenie weź z tego README na stronie repozytorium `github.com/lukeblonski/maestro-install`.
 
 ## Aktualizacja
 

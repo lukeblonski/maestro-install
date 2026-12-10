@@ -1,8 +1,8 @@
 [Unit]
-Description=Retencja archiwum Maestro: usuwa pliki archiwum starsze niż 365 dni (notatki zostają)
+Description=Retencja archiwum Maestro: usuwa pliki archiwum starsze niż 1825 dni (5 lat) (notatki zostają)
 
 [Service]
 Type=oneshot
 User=maestro
 Group=maestro
-ExecStart=/usr/bin/find /home/maestro/maestro/archiwum -type f -mtime +365 -delete
+ExecStart=/usr/bin/find /home/maestro/maestro/archiwum -type f -mtime +1825 -delete

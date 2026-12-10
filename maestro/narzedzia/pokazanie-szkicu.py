@@ -1,23 +1,30 @@
 #!/usr/bin/env -S python3 -I
-"""Hak PreToolUse konta Maestro w trybie autora: szkic pozycji laboratorium idzie do konsultacji dopiero po
-pokazaniu go człowiekowi według wzoru i po odpowiedzi człowieka (zmiana szkic-przed-konsultacja, Z1, Z3-Z5).
+"""Hak PreToolUse konta Maestro w obu trybach: opis zmiany idzie do Factory dopiero po kierunku potwierdzonym przez
+człowieka i po niezależnym agencie z samym problemem, z częściami wzoru opisu (zmiana jedna-droga-opisu, K5).
 
-Wysyłka szkicu ma dwa rodzaje, liczone osobno:
-  factory  Monitor albo Bash z wyslij.sh <plik>, gdzie plik to wiadomość JSON z folderem laboratorium, bez
-           niepustego pola rozmowa i z tekstem, który zaczyna się od „sprawdź pozycję” (bez względu na wielkość
-           liter; tekst, który tylko wspomina tę frazę, np. zapis zaakceptowanej pozycji, nie jest wysyłką szkicu);
-  agent    Agent, którego prompt wskazuje plik z notatki/szkice/ ze wszystkimi nazwami części wzoru; taki plik musi
-           mieć też problem i tabelę przyczyn (zmiana co-zbuduje, C19), inaczej odmowa z powodem POWOD.
-Wysyłka rodzaju R przechodzi, gdy w zapisie rozmowy po ostatniej nieodmówionej wysyłce rodzaju R jest odpowiedź
-Maestro ze wszystkimi nazwami części wzoru, każdą na początku linii (jak nagłówki części szkicu), z częścią Problem na
-początku linii i z wierszem nagłówka tabeli przyczyn, a po niej wiadomość człowieka. Czytanie zapisu kończy się na
-bieżącym wywołaniu, więc wywołania zapisane po nim się nie liczą. Inaczej odmowa (permissionDecision deny) z powodem
-POWOD. Zdarzenie Monitora, raport agenta, wynik narzędzia i wstawki systemu nie są wiadomością człowieka.
+Wysyłka opisu to wywołanie Monitor albo Bash z wyslij.sh <plik> (bez `czekaj`), gdzie plik to wiadomość JSON, której
+pole tekst ma wiersz nagłówka tabeli przyczyn (TABELA), do dowolnego folderu, bez względu na pole rozmowa i na początek
+`Stan po przerwie:`. Przechodzi (kod 0 bez wyjścia) tylko, gdy wszystkie warunki są prawdą:
+  - tekst wiadomości ma część Problem i każdą część wspólną wzoru (CZESCI), każdą na początku linii;
+  - po ostatniej wykonanej wysyłce opisu (wywołanie z wynikiem bez błędu: wysyłka odrzucona przez hak, przerwana
+    albo bez zgody na narzędzie się nie liczy, więc po niej człowiek nie potwierdza kierunku drugi raz) w zapisie
+    rozmowy jest linia kierunku z bloku text wiadomości Maestro, a
+    ostatnia taka linia nie jest `kierunek: brak` (wynik narzędzia, wejście narzędzia i wiadomość człowieka się nie
+    liczą);
+  - po tej linii jest wiadomość człowieka (zdarzenie Monitora, raport agenta, wynik narzędzia, wstawki systemu i
+    zadanie z harmonogramu nie są wiadomością człowieka; nieznane pochodzenie, np. Remote Control, jest);
+  - po tej wiadomości jest wywołanie Agent z wynikiem bez błędu, którego prompt nie ma wiersza nagłówka tabeli
+    przyczyn ani linii z nazwą części wzoru (agent z samym problemem).
+Linia kierunku to każda linia, która po spacjach i znakach nagłówka, listy, cytatu albo pogrubienia zaczyna się od
+słowa `kierunek` z dwukropkiem, w każdej wielkości liter. Czytanie zapisu kończy się na bieżącym wywołaniu, a linie
+agentów z boku się nie liczą. Inaczej odmowa (permissionDecision deny) z powodem, który nazywa niespełniony warunek.
+Odmowę dostaje też nieczytelny zapis rozmowy, brak transcript_path i każdy błąd programu przy wysyłce opisu: kontrola,
+która nie umie ocenić wysyłki, odmawia.
 
-Każde inne wywołanie: kod 0 bez wyjścia i bez czytania zapisu rozmowy. Zapis, którego nie da się odczytać, i każdy
-nieoczekiwany błąd przy wysyłce szkicu: przepuszczenie z komunikatem dla Maestro (additionalContext, bez decyzji).
-Program nigdy nie kończy się kodem 2 i nigdy nie zwraca permissionDecision allow. Polecenie z wejścia haka jest
-tylko dzielone na słowa, nigdy nie trafia do powłoki; plik wiadomości jest tylko czytany.
+Każde inne wywołanie (Agent, wiadomość bez wiersza nagłówka tabeli, `wyslij.sh czekaj`, plik, którego nie da się
+przeczytać, polecenie bez wyslij.sh): kod 0 bez wyjścia i bez czytania zapisu rozmowy. Program nigdy nie kończy się
+kodem 2 i nigdy nie zwraca permissionDecision allow. Polecenie z wejścia haka jest tylko dzielone na słowa, nigdy nie
+trafia do powłoki; pliki są tylko czytane.
 """
 
 import json
@@ -26,80 +33,65 @@ import re
 import shlex
 import sys
 
-LAB = "/home/factory/fabryka"
-SZKICE = "notatki/szkice/"
 NARZEDZIE = "wyslij.sh"
-FRAZA = "sprawdź pozycję"
-# Części wzoru opisu pozycji laboratorium (skills/intent/references/co-zbuduje.md, „One pattern”): czesci_wzoru z
-# czesci_wzoru_laboratorium po Przykładzie (znaczniki.json); hak nie czyta plików Factory, więc ma własną kopię.
-CZESCI = ("Przykład", "Pod spodem", "Co się zmieni", "Po co w strategii", "Czego nie zbuduję", "Czego nie wiem",
-          "Granice")
-POWOD = "pokaż szkic według wzoru i poczekaj na odpowiedź"
-# Wywołanie, którego odmówił hak upoważnienia (narzedzia/upowaznienie.py, zmiana upowaznienie-na-noc), też nie jest
-# wysyłką: stałe fragmenty jego powodów odmowy (hak nie czyta tamtego programu, więc ma własną kopię).
-POWODY_ODMOWY = (POWOD, "program upoważnienia", "Zatrzymane: decyzja z upoważnienia")
-# Zmiana co-zbuduje (C19): szkic zaczyna się od problemu i tabeli przyczyn (wzór skills/intent/references/intent-block.md).
-PROBLEM = "Problem"
+# Kopia stałych ze skills/impl-review/references/znaczniki.json (czesci_wzoru, kolumny_przyczyn, linia_kierunku): hak
+# nie czyta plików Factory, a scripts/test_instalator.py porównuje kopię z oryginałem.
+CZESCI = ("Przykład", "Po co w strategii", "Czego nie zbuduję", "Czego nie wiem", "Granice")
 KOLUMNY_TABELI = ("Problem", "Przyczyna", "Dowód", "Czym załatwiona")
+KIERUNEK = "kierunek:"
+PROBLEM = "Problem"
 TABELA = "| " + " | ".join(KOLUMNY_TABELI) + " |"
-RODZAJ_FACTORY = "factory"
-RODZAJ_AGENT = "agent"
-OPIS_RODZAJU = {
-    RODZAJ_FACTORY: "Nowa rozmowa „sprawdź pozycję” do laboratorium",
-    RODZAJ_AGENT: "Agent na pliku szkicu z notatki/szkice/",
-}
+POWOD = "opis idzie do Factory dopiero po kierunku, odpowiedzi człowieka i agencie"
+# Wywołanie, którego odmówił ten hak albo hak upoważnienia (narzedzia/upowaznienie.py, zmiana upowaznienie-na-noc), nie
+# jest wysyłką: stałe fragmenty ich powodów odmowy (hak nie czyta tamtego programu, więc ma własną kopię).
+POWODY_ODMOWY = (POWOD, "program upoważnienia", "Zatrzymane: decyzja z upoważnienia")
+RODZAJ_OPIS = "opis"
+DROGA = ("Napisz kierunek w 1–2 zdaniach z linią `kierunek: …`, poczekaj na odpowiedź człowieka, daj opis agentowi z "
+         "samym problemem (słowa człowieka, dowody i ścieżka pliku opisu) i dopiero potem wyślij opis; nie wysyłaj go "
+         "inną drogą.")
 # Pochodzenie wiadomości, która nie jest od człowieka (zdarzenie Monitora, raport agenta, agent, zadanie z harmonogramu).
 NIE_CZLOWIEK = {"task-notification", "task_notification", "peer", "scheduled"}
 ZNACZNIK_POWIADOMIENIA = "<task-notification>"
-# Nazwa części na początku linii, po znakach nagłówka, listy, cytatu albo pogrubienia.
-WZORY_CZESCI = tuple(re.compile(r"^[ \t>#*_\-]*" + re.escape(c), re.MULTILINE) for c in CZESCI)
-WZOR_PROBLEMU = re.compile(r"^[ \t>#*_\-]*" + re.escape(PROBLEM) + r"\b", re.MULTILINE)
+# Początek linii przed znacznikiem: spacje i znaki nagłówka, listy, cytatu albo pogrubienia.
+POCZATEK = r"^[ \t>#*_\-]*"
+# Nazwa części na początku linii, po niej kropka, dwukropek albo koniec linii (np. **Granice.**, ## Granice, - Granice:).
+KONIEC_ETYKIETY = r"(?=[*_ \t]*(?:[.:]|$))"
+WZORY_CZESCI = tuple(re.compile(POCZATEK + re.escape(c) + KONIEC_ETYKIETY, re.MULTILINE) for c in CZESCI)
+WZOR_PROBLEMU = re.compile(POCZATEK + re.escape(PROBLEM) + KONIEC_ETYKIETY, re.MULTILINE)
 # Wiersz nagłówka tabeli przyczyn, z dowolnymi spacjami wokół kolumn.
 WZOR_TABELI = re.compile(r"^[ \t>]*\|" + r"\|".join(r"[ \t]*" + re.escape(k) + r"[ \t]*" for k in KOLUMNY_TABELI)
                          + r"\|[ \t]*$", re.MULTILINE)
-# Ścieżka z notatki/szkice/ w poleceniu agenta, bez otaczających cudzysłowów, nawiasów i znaków przestankowych.
-SCIEZKA_SZKICU = re.compile(r"[^\s`'\"<>()\[\]{},;]*" + re.escape(SZKICE) + r"[^\s`'\"<>()\[\]{},;]*")
+WZOR_KIERUNKU = re.compile(POCZATEK + re.escape(KIERUNEK[:-1]) + r"[*_]*[ \t]*:(?P<reszta>.*)$", re.IGNORECASE)
 
 
 class NieczytelnyZapis(Exception):
     """Zapisu rozmowy nie da się odczytać."""
 
 
-def wiadomosc_factory(tekst):
-    """Czy tekst JSON to nowa rozmowa „sprawdź pozycję” do laboratorium."""
+def tekst_wiadomosci(tekst):
+    """Pole tekst wiadomości JSON albo None."""
     try:
         dane = json.loads(tekst)
     except (ValueError, TypeError):
-        return False
-    if not isinstance(dane, dict):
-        return False
-    folder, tresc = dane.get("folder"), dane.get("tekst")
-    if not isinstance(folder, str) or not folder or os.path.normpath(folder) != os.path.normpath(LAB):
-        return False
-    if dane.get("rozmowa"):
-        return False
-    return isinstance(tresc, str) and tresc.casefold().lstrip().startswith(FRAZA)
-
-
-def ma_czesci(tekst):
-    """Czy tekst ma wszystkie nazwy części wzoru, każdą na początku linii."""
-    return isinstance(tekst, str) and all(wzor.search(tekst) for wzor in WZORY_CZESCI)
+        return None
+    tresc = dane.get("tekst") if isinstance(dane, dict) else None
+    return tresc if isinstance(tresc, str) else None
 
 
 def ma_tabele(tekst):
-    """Czy tekst ma część Problem na początku linii i wiersz nagłówka tabeli przyczyn."""
-    return isinstance(tekst, str) and bool(WZOR_PROBLEMU.search(tekst)) and bool(WZOR_TABELI.search(tekst))
+    """Czy tekst ma wiersz nagłówka tabeli przyczyn."""
+    return isinstance(tekst, str) and bool(WZOR_TABELI.search(tekst))
 
 
-def pliki_szkicu(prompt, cwd):
-    """Ścieżki plików z notatki/szkice/ wskazanych w poleceniu agenta."""
-    sciezki = []
-    for slowo in SCIEZKA_SZKICU.findall(prompt):
-        slowo = slowo.rstrip(".:!?")
-        if not os.path.isabs(slowo) and isinstance(cwd, str) and cwd:
-            slowo = os.path.join(cwd, slowo)
-        sciezki.append(os.path.normpath(slowo))
-    return sciezki
+def brakujace_czesci(tekst):
+    """Nazwy części opisu (Problem i CZESCI), których tekst nie ma na początku linii, po kolei."""
+    braki = [] if WZOR_PROBLEMU.search(tekst) else [PROBLEM]
+    return braki + [c for c, wzor in zip(CZESCI, WZORY_CZESCI) if not wzor.search(tekst)]
+
+
+def prompt_z_opisem(prompt):
+    """Czy prompt agenta ma wiersz nagłówka tabeli przyczyn albo linię z nazwą części wzoru."""
+    return not isinstance(prompt, str) or ma_tabele(prompt) or any(w.search(prompt) for w in WZORY_CZESCI)
 
 
 def pliki_wyslania(polecenie, cwd):
@@ -131,35 +123,17 @@ def czytaj_plik(sciezka):
         return None
 
 
-def rodzaj_wywolania(nazwa, wejscie, cwd, tresc_pliku, tresc_szkicu=czytaj_plik):
-    """RODZAJ_FACTORY, RODZAJ_AGENT albo None; tresc_pliku(sciezka) daje treść wiadomości albo None,
-    tresc_szkicu(sciezka) treść pliku szkicu albo None."""
-    if not isinstance(wejscie, dict):
+def rodzaj_wywolania(nazwa, wejscie, cwd, tresc_pliku):
+    """(RODZAJ_OPIS, tekst wiadomości) dla wysyłki opisu, inaczej None; tresc_pliku(sciezka) daje treść pliku
+    wiadomości albo None."""
+    if nazwa not in ("Monitor", "Bash") or not isinstance(wejscie, dict):
         return None
-    if nazwa == "Agent":
-        prompt = wejscie.get("prompt")
-        if not isinstance(prompt, str) or SZKICE not in prompt:
-            return None
-        return RODZAJ_AGENT if any(ma_czesci(tresc_szkicu(s)) for s in pliki_szkicu(prompt, cwd)) else None
-    if nazwa in ("Monitor", "Bash"):
-        for sciezka in pliki_wyslania(wejscie.get("command"), cwd):
-            tekst = tresc_pliku(sciezka)
-            if tekst is not None and wiadomosc_factory(tekst):
-                return RODZAJ_FACTORY
+    for sciezka in pliki_wyslania(wejscie.get("command"), cwd):
+        tekst = tresc_pliku(sciezka)
+        tekst = tekst_wiadomosci(tekst) if tekst is not None else None
+        if ma_tabele(tekst):
+            return RODZAJ_OPIS, tekst
     return None
-
-
-def szkic_bez_tabeli(wejscie, cwd, tresc_szkicu=czytaj_plik):
-    """Ścieżka pliku szkicu (ze wszystkimi częściami wzoru) wskazanego agentowi, gdy żaden taki plik nie ma problemu i
-    tabeli przyczyn; None, gdy któryś ma albo gdy wywołanie nie wskazuje pliku szkicu."""
-    prompt = wejscie.get("prompt") if isinstance(wejscie, dict) else None
-    if not isinstance(prompt, str):
-        return None
-    szkice = [(s, tresc_szkicu(s)) for s in pliki_szkicu(prompt, cwd)]
-    szkice = [(s, tekst) for s, tekst in szkice if ma_czesci(tekst)]
-    if not szkice or any(ma_tabele(tekst) for _, tekst in szkice):
-        return None
-    return szkice[0][0]
 
 
 def tekst_tresci(tresc):
@@ -191,20 +165,28 @@ def od_czlowieka(linia, tresc):
     return not tekst_tresci(tresc).lstrip().startswith(ZNACZNIK_POWIADOMIENIA)
 
 
+def kierunki(tekst):
+    """Dla każdej linii kierunku w tekście: True, gdy to `kierunek: brak` albo linia bez treści, inaczej False."""
+    wynik = []
+    for linia in tekst.splitlines():
+        dopasowanie = WZOR_KIERUNKU.match(linia)
+        if dopasowanie:
+            reszta = dopasowanie.group("reszta").strip(" \t*_.")
+            wynik.append(reszta == "" or reszta.casefold() == "brak")
+    return wynik
+
+
 def zdarzenia(sciezka, biezace_id, cwd):
-    """Zdarzenia zapisu rozmowy po kolei: ("pokazanie",), ("czlowiek",), ("wysylka", rodzaj, id) i zbiór id wywołań,
-    których wynik ma powód odmowy tego programu albo haka upoważnienia."""
+    """Zdarzenia zapisu rozmowy po kolei, do bieżącego wywołania, bez linii agentów z boku: ("kierunek", brak),
+    ("czlowiek",), ("agent", id, prompt z opisem) i ("wysylka", id); zbiór id wywołań z wynikiem z powodem odmowy tego
+    programu albo haka upoważnienia i zbiór id wywołań z wynikiem bez błędu. Zapis nieczytelny: NieczytelnyZapis."""
     try:
         plik = open(sciezka, encoding="utf-8", errors="replace")
     except OSError as blad:
         raise NieczytelnyZapis(f"nie mogę otworzyć {sciezka}: {blad}") from blad
-    wynik, odmowione, teksty, pokazane, zapisane = [], set(), {}, set(), {}
+    wynik, odmowione, udane, zapisane = [], set(), set(), {}
     poprawne = 0
     biezace = False
-
-    def tresc_szkicu(sciezka):
-        return zapisane[sciezka] if sciezka in zapisane else czytaj_plik(sciezka)
-
     with plik:
         try:
             for surowa in plik:
@@ -221,34 +203,33 @@ def zdarzenia(sciezka, biezace_id, cwd):
                 tresc = wiadomosc.get("content") if isinstance(wiadomosc, dict) else None
                 katalog = linia.get("cwd") if isinstance(linia.get("cwd"), str) else cwd
                 if linia.get("type") == "assistant" and isinstance(tresc, list):
-                    klucz = wiadomosc.get("id") or linia.get("uuid") or id(linia)
                     for blok in tresc:
                         if not isinstance(blok, dict):
                             continue
                         if blok.get("type") == "text" and isinstance(blok.get("text"), str):
-                            teksty[klucz] = teksty.get(klucz, "") + "\n" + blok["text"]
-                            if klucz not in pokazane and ma_czesci(teksty[klucz]) and ma_tabele(teksty[klucz]):
-                                pokazane.add(klucz)
-                                wynik.append(("pokazanie",))
+                            wynik.extend(("kierunek", brak) for brak in kierunki(blok["text"]))
                         elif blok.get("type") == "tool_use":
                             nazwa, wejscie, uid = blok.get("name"), blok.get("input"), blok.get("id")
+                            if uid is not None and uid == biezace_id:
+                                biezace = True
+                                break
                             if nazwa == "Write" and isinstance(wejscie, dict) \
                                     and isinstance(wejscie.get("file_path"), str) \
                                     and isinstance(wejscie.get("content"), str):
                                 zapisane[os.path.normpath(wejscie["file_path"])] = wejscie["content"]
-                                continue
-                            if uid is not None and uid == biezace_id:
-                                biezace = True
-                                break
-                            rodzaj = rodzaj_wywolania(nazwa, wejscie, katalog, zapisane.get, tresc_szkicu)
-                            if rodzaj is not None:
-                                wynik.append(("wysylka", rodzaj, uid))
+                            elif nazwa == "Agent" and isinstance(wejscie, dict):
+                                wynik.append(("agent", uid, prompt_z_opisem(wejscie.get("prompt"))))
+                            elif rodzaj_wywolania(nazwa, wejscie, katalog, zapisane.get) is not None:
+                                wynik.append(("wysylka", uid))
                 elif linia.get("type") == "user":
                     if isinstance(tresc, list):
                         for blok in tresc:
-                            if isinstance(blok, dict) and blok.get("type") == "tool_result" \
-                                    and any(powod in tekst_wyniku(blok) for powod in POWODY_ODMOWY):
+                            if not isinstance(blok, dict) or blok.get("type") != "tool_result":
+                                continue
+                            if any(powod in tekst_wyniku(blok) for powod in POWODY_ODMOWY):
                                 odmowione.add(blok.get("tool_use_id"))
+                            elif blok.get("is_error") is not True:
+                                udane.add(blok.get("tool_use_id"))
                     if od_czlowieka(linia, tresc):
                         wynik.append(("czlowiek",))
                 if biezace:
@@ -257,48 +238,59 @@ def zdarzenia(sciezka, biezace_id, cwd):
             raise NieczytelnyZapis(f"błąd odczytu {sciezka}: {blad}") from blad
     if poprawne == 0:
         raise NieczytelnyZapis(f"{sciezka} nie ma żadnej poprawnej linii JSON")
-    return wynik, odmowione
+    return wynik, odmowione, udane
 
 
-def pokazano(sciezka, rodzaj, biezace_id, cwd):
-    """Czy po ostatniej nieodmówionej wysyłce rodzaju `rodzaj` jest pokazanie, a po nim wiadomość człowieka."""
-    wynik, odmowione = zdarzenia(sciezka, biezace_id, cwd)
+def pokazano(sciezka, biezace_id, cwd):
+    """None, gdy po ostatniej wykonanej wysyłce opisu (z wynikiem bez błędu) jest ostatnia linia kierunku (nie `brak`), po niej
+    wiadomość człowieka, a po niej agent z samym problemem z wynikiem bez błędu; inaczej brakujący warunek."""
+    wynik, odmowione, udane = zdarzenia(sciezka, biezace_id, cwd)
     start = 0
     for i, zdarzenie in enumerate(wynik):
-        if zdarzenie[0] == "wysylka" and zdarzenie[1] == rodzaj and zdarzenie[2] not in odmowione:
+        if zdarzenie[0] == "wysylka" and zdarzenie[1] not in odmowione and zdarzenie[1] in udane:
             start = i + 1
-    jest_pokazanie = False
-    for zdarzenie in wynik[start:]:
-        if zdarzenie[0] == "pokazanie":
-            jest_pokazanie = True
-        elif zdarzenie[0] == "czlowiek" and jest_pokazanie:
-            return True
-    return False
+    po = wynik[start:]
+    linie = [i for i, z in enumerate(po) if z[0] == "kierunek"]
+    if not linie:
+        return f"od poprzedniej wysyłki opisu w twoich wiadomościach nie ma linii `{KIERUNEK} …`"
+    if po[linie[-1]][1]:
+        return f"ostatnia linia kierunku to `{KIERUNEK} brak` albo linia bez kierunku"
+    ludzie = [i for i in range(linie[-1] + 1, len(po)) if po[i][0] == "czlowiek"]
+    if not ludzie:
+        return f"po ostatniej linii `{KIERUNEK} …` nie ma wiadomości człowieka, która ją potwierdza"
+    agenci = [z for z in po[ludzie[0] + 1:] if z[0] == "agent" and z[1] in udane]
+    if any(not z[2] for z in agenci):
+        return None
+    if agenci:
+        return ("agent po odpowiedzi człowieka dostał w prompcie opis (wiersz nagłówka tabeli przyczyn albo linię z "
+                "nazwą części wzoru), a nie sam problem")
+    return "po odpowiedzi człowieka na kierunek nie ma agenta, który sprawdził opis"
 
 
-def wypisz(wyjscie):
-    print(json.dumps({"hookSpecificOutput": dict({"hookEventName": "PreToolUse"}, **wyjscie)}, ensure_ascii=False))
-
-
-def odmowa(rodzaj):
-    wypisz({"permissionDecision": "deny",
-            "permissionDecisionReason": f"Zatrzymane: {POWOD}. {OPIS_RODZAJU[rodzaj]} rusza dopiero wtedy, gdy od "
-                                        "poprzedniej takiej wysyłki pokazałeś człowiekowi w rozmowie szkic, który "
-                                        f"zaczyna się od części {PROBLEM} i tabeli przyczyn z nagłówkiem {TABELA}, z "
-                                        f"częściami wzoru ({', '.join(CZESCI)}), i człowiek odpisał."})
-
-
-def odmowa_tabeli(sciezka):
-    wypisz({"permissionDecision": "deny",
-            "permissionDecisionReason": f"Zatrzymane: {POWOD}. Plik szkicu {sciezka} nie ma części {PROBLEM} i "
-                                        f"tabeli przyczyn z nagłówkiem {TABELA}. Dopisz je do pliku, pokaż szkic "
-                                        "człowiekowi i poczekaj na odpowiedź."})
-
-
-def bez_sprawdzenia(przyczyna):
-    wypisz({"additionalContext": "Program pokazania szkicu nie odczytał zapisu rozmowy "
-                                 f"({przyczyna}), więc ta wysyłka szkicu poszła bez sprawdzenia, czy szkic był "
-                                 "pokazany człowiekowi. Powiedz to człowiekowi jednym zdaniem."})
+def ocen(wejscie, czytaj=czytaj_plik):
+    """None, gdy wywołanie przechodzi; inaczej powód odmowy."""
+    if not isinstance(wejscie, dict):
+        return None
+    cwd = wejscie.get("cwd")
+    wysylka = rodzaj_wywolania(wejscie.get("tool_name"), wejscie.get("tool_input"), cwd, czytaj)
+    if wysylka is None:
+        return None
+    try:
+        braki = brakujace_czesci(wysylka[1])
+        if braki:
+            return (f"Zatrzymane: {POWOD}. Opis nie ma części {', '.join(braki)} na początku linii (wzór: część "
+                    f"{PROBLEM} z tabelą przyczyn {TABELA} i części {', '.join(CZESCI)}). Uzupełnij opis według "
+                    "skilla opis-zmiany. " + DROGA)
+        sciezka = wejscie.get("transcript_path")
+        if not isinstance(sciezka, str) or not sciezka:
+            raise NieczytelnyZapis("wejście haka nie ma transcript_path")
+        brak = pokazano(sciezka, wejscie.get("tool_use_id"), cwd)
+        return None if brak is None else f"Zatrzymane: {POWOD}: {brak}. {DROGA}"
+    except NieczytelnyZapis as blad:
+        return (f"Zatrzymane: {POWOD}: program nie odczytał zapisu rozmowy ({blad}), więc nie sprawdzi kierunku i "
+                f"agenta. {DROGA}")
+    except Exception as blad:  # noqa: BLE001 — błąd programu przy wysyłce opisu: odmowa (K5)
+        return f"Zatrzymane: {POWOD}: błąd programu ({type(blad).__name__}: {blad}). {DROGA}"
 
 
 def main():
@@ -310,26 +302,10 @@ def main():
     if not isinstance(wejscie, dict):
         print("pokazanie-szkicu: wejście haka nie jest obiektem JSON", file=sys.stderr)
         return 1
-    cwd = wejscie.get("cwd")
-    rodzaj = rodzaj_wywolania(wejscie.get("tool_name"), wejscie.get("tool_input"), cwd, czytaj_plik)
-    if rodzaj is None:
-        return 0
-    if rodzaj == RODZAJ_AGENT:
-        bez_tabeli = szkic_bez_tabeli(wejscie.get("tool_input"), cwd)
-        if bez_tabeli is not None:
-            odmowa_tabeli(bez_tabeli)
-            return 0
-    try:
-        sciezka = wejscie.get("transcript_path")
-        if not isinstance(sciezka, str) or not sciezka:
-            raise NieczytelnyZapis("wejście haka nie ma transcript_path")
-        if pokazano(sciezka, rodzaj, wejscie.get("tool_use_id"), cwd):
-            return 0
-        odmowa(rodzaj)
-    except NieczytelnyZapis as blad:
-        bez_sprawdzenia(str(blad))
-    except Exception as blad:  # noqa: BLE001 — błąd programu nie blokuje Maestro (Z4)
-        bez_sprawdzenia(f"błąd programu: {type(blad).__name__}: {blad}")
+    powod = ocen(wejscie)
+    if powod is not None:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": powod}}, ensure_ascii=False))
     return 0
 
 

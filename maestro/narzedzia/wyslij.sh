@@ -4,6 +4,8 @@
 #
 #   wyslij.sh <plik JSON wiadomości>   kopiuje plik do skrzynki pod nowym <id>, uruchamia Factory, czeka na wynik
 #   wyslij.sh czekaj <id>               tylko czeka na wynik <id> (np. po restarcie sesji Maestro)
+#   wyslij.sh przerwij <folder> <zmiana>  przerywa budowę zmiany: start-factory.sh przerwij wysyła SIGINT żywemu
+#                                       autopilotowi tej zmiany w folderze; kod start-factory.sh (0 sygnał wysłany)
 #
 # Uruchamiać zawsze narzędziem Monitor: każda linia wyjścia to zdarzenie, a koniec narzędzia budzi sesję.
 # Linia statusu: przy każdym nowym kroku claude -p autopilota, który działa w folderze wiadomości, jedna linia
@@ -258,6 +260,11 @@ def main():
 sys.exit(main())
 PY
 }
+
+if [ "${1:-}" = "przerwij" ]; then
+  [ "$#" -eq 3 ] || { echo "użycie: wyslij.sh przerwij <folder> <zmiana>" >&2; exit 2; }
+  sudo -n -u factory "$START" przerwij "$2" "$3"; exit $?
+fi
 
 if [ "${1:-}" = "czekaj" ]; then
   [[ "${2:-}" =~ ^[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$ ]] || { echo "użycie: wyslij.sh czekaj <id>" >&2; exit 2; }

@@ -22,8 +22,8 @@ USD (licznik całej rozmowy, rośnie także po --resume) albo None. koszt to kos
 rozmowy przed turą, albo None, gdy któregoś nie znamy albo różnica jest ujemna. Licznik przed turą: 0 dla nowej
 rozmowy, licznik poprzedniej tury tej samej wiadomości, a dla pierwszej tury wiadomości z polem rozmowa licznik
 ostatniej tury najnowszego wcześniejszego wyniku tej rozmowy w WYNIKI (wynik bez tur pomija; w starym wyniku bez
-pola licznik jego koszt, który był wtedy licznikiem). Gdy tura uruchomiła autopilota (autopilot.py --w-tle dopisuje do
-.autopilot-local/<id>/wyjscie.log), wykonawca czeka, aż wywołanie zwolni blokadę stan.lock (odczyt /proc/locks),
+pola licznik jego koszt, który był wtedy licznikiem). Gdy tura uruchomiła autopilota (autopilot.py przy zmiennej ROZMOWA_ENV
+uruchamia się w osobnej jednostce systemd-run --user i dopisuje do .autopilot-local/<id>/wyjscie.log), wykonawca czeka, aż wywołanie zwolni blokadę stan.lock (odczyt /proc/locks),
 potem wznawia tę samą rozmowę wiadomością o końcu autopilota i dopisuje kolejną turę do tego samego wyniku.
 Gdy tura bez autopilota skończyła się opisem do akceptacji bez części wspólnych wzoru w kolejności (uwaga_opisu,
 lista z ZNACZNIKI_OPISU folderu Factory), wykonawca wznawia rozmowę uwagą dla sesji, najwyżej MAKS_UWAG_OPISU razy na
@@ -99,7 +99,8 @@ SESJA_SERWERA = (
     "Rozmówcą w tej rozmowie jest Maestro, który pisze w imieniu człowieka. Działaj według "
     f"{FACTORY}/docs/sesja-glowna.md, sekcja „Na serwerze: rozmowa przez Maestro”."
 )
-# Zmienna tury: autopilot bez --w-tle przy niej kończy się kodem 2 (scripts/autopilot.py, ROZMOWA_ENV).
+# Zmienna tury: autopilot przy niej uruchamia się w osobnej jednostce systemd-run --user, która przeżywa turę
+# (scripts/autopilot.py, ROZMOWA_ENV).
 ROZMOWA_ENV = "FACTORY_ROZMOWA"
 WZNOWIENIE = (
     "Wywołanie autopilota w tym folderze się skończyło. Przeczytaj jego stan.json i koniec logu {log} "

@@ -64,6 +64,7 @@ Za każdym razem te same miary z `context/foundation/strategia.md` (sekcja „Po
 - Ratunki osobno od pytań-bramek: ratunek to naprawa albo odblokowanie poza bramkami (z plików zmian i dziennika Maestro), pytanie-bramka to pytanie z bramki zadane człowiekowi. Nigdy jedna liczba dla obu.
 - Zabezpieczenia: incydenty bezpieczeństwa i utraty danych, decyzje „pytaj mnie” bez pytania, zmiany intencji bez akceptacji. Decyzje z upoważnienia na noc (linia `- decyzje z upoważnienia:` w `## Pytania do właściciela` pliku przebiegu zmiany, czyli linie z `rozstrzygnął: maestro` i cytatem `upoważnienie: „…”` w polu `granica`) to osobna liczba: nie liczą się jako decyzje „pytaj mnie” bez pytania.
 - Zakłady z miarami: dla każdego zakładu z tabeli strategii jego miara w zmianach od ostatniej analizy albo zdanie, że nie dało się jej policzyć.
+- Hamulce: liczby listy wyjątków i nowe naruszenia spoza listy (pole „Lista wyjątków” linii `liczby zmiany` zmian od ostatniej analizy), udział planów z „nic, bo …” w polu „Co usuwa albo zastępuje”, linie usunięte do dodanych (pole „Linie poza context/” tej linii), alarmy i fałszywe alarmy na sprawdzenie (sekcja „Alarmy hamulców” z `pomiar.py`), części na zmianę (`## Części` planów) i nowe zapisy decyzji w `docs/decyzje/` od ostatniej analizy.
 
 ## Wzór raportu
 
@@ -96,7 +97,7 @@ Raport to plik `context/analizy/poprzek-<RRRR-MM-DD>.md` (data analizy), najwyż
 
 Do tego dwie rzeczy dla repo:
 
-- nowa linia `context/analizy/spis.md`: `- <RRRR-MM-DD>, analiza nr <n>: <liczba zmian>; <główne liczby>; decyzje człowieka: <krótko>`;
+- nowa linia `context/analizy/spis.md`: `- <RRRR-MM-DD>, analiza nr <n>: <liczba zmian>; <główne liczby>; decyzje człowieka: „<cytat>”`, z decyzjami słowami człowieka w cudzysłowie: autopilot liczy zamknięte zmiany od ostatniej linii z takim cytatem i po N zmianach (`n_analizy` w `scripts/uklad.json`) nie startuje kolejnej;
 - zmiany w `context/analizy/lista-spraw.md`: tylko zmienione statusy spraw (numer sprawy, nowy status, dowód) i nowe sprawy, a nie cały plik.
 
 ## Zapis

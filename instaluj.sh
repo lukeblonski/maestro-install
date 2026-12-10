@@ -16,12 +16,12 @@ set -euo pipefail
 # użytkownika).
 
 REPO="lukeblonski/maestro-install"
-WERSJA="v1.0.25"
+WERSJA="v1.0.26"
 # Suma SHA-256 pliku zestaw-factory.tar.gz wydania WERSJA, zrobionego przez scripts/zestaw_factory.py z tagu
 # zestaw-<WERSJA> laboratorium; 64 zera do przypięcia przy wydaniu.
-ZESTAW_SUMA="74a57fd7bc7ce5d2a7a23df624bcd03fc85a9508af2a121a225c5e610cd87fb5"
+ZESTAW_SUMA="c7207af32183f6aa839599aa7cc8d20c8b5e4882311c2baa8ef469ea1889529f"
 
-# gitleaks w wersji z szablonu CI guardrails (skills/guardrails/templates/ci.yml, GITLEAKS_VERSION) i suma SHA-256
+# gitleaks w jedynej wersji Factory: na koncie i w obrazie projektu (dockerfile_projektu), i suma SHA-256
 # archiwum linux_x64 z oficjalnego pliku sum tego wydania (gitleaks_8.30.1_checksums.txt).
 GITLEAKS_WERSJA="8.30.1"
 GITLEAKS_SUMA="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
@@ -38,6 +38,11 @@ MISE_SUMA="0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b"
 OBRAZ_PRZEGLADARKI="mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d"
 PRZEGLADARKA="/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell"
 PROBA_PRZEGLADARKI='<!doctype html><body><script>document.body.textContent=new URLSearchParams(location.search).get("state")</script>'
+
+# Obraz projektu: kontener, w którym biegnie kod aplikacji i laboratorium bez loginów i kluczy konta factory; ten sam
+# co IMAGE w scripts/kontener.py laboratorium. Konto factory buduje go z obrazu przeglądarki z gitleaks i mise
+# w wersjach i sumach wyżej oraz z python3-pip (dockerfile_projektu). Nowy tag przy każdej zmianie Dockerfile.
+OBRAZ_PROJEKTU="factory-projekt:v1.65.0-1"
 
 # Pliki pobierane z repozytorium instalatora w wersji WERSJA. Adres wskazuje tag pełną nazwą refs/tags/,
 # żeby gałąź o tej samej nazwie go nie przesłoniła; pliki tagu chroni niezmienne wydanie.
@@ -56,9 +61,11 @@ PLIKI=(
   "maestro/narzedzia/porzadki-notatek.sh"
   "maestro/narzedzia/pokazanie-szkicu.py"
   "maestro/narzedzia/upowaznienie.py"
+  "maestro/narzedzia/dziennik-decyzji.py"
   "maestro/skills/analiza-w-poprzek/SKILL.md"
   "maestro/skills/przeglad-po-projekcie/SKILL.md"
   "maestro/skills/porzadki-notatek/SKILL.md"
+  "maestro/skills/opis-zmiany/SKILL.md"
 )
 
 # Pliki serwera w jednym drzewie roota (wzor_serwera, drzewo_roota): skrypty startowe, wykonawca rozmowy, umowa Maestro
@@ -91,8 +98,9 @@ ARCHIWUM_NOTATEK="$OBS_DIR/archiwum-notatek"
 OBS_SETTINGS="$OBS_HOME/.claude/settings.json"
 OBS_SKILLE="$OBS_HOME/.claude/skills"
 # Osobiste skille Claude Code konta maestro w trybie autora: wzór każdego to maestro/skills/<nazwa>/SKILL.md
-# z PLIKI. W trybie użytkownika skill porzadki-notatek jest w $ZARZADZANE, a skille autora (SKILLE_AUTORA) nie ma.
-SKILLE_MAESTRO=(analiza-w-poprzek przeglad-po-projekcie porzadki-notatek)
+# z PLIKI. W trybie użytkownika skille porzadki-notatek i opis-zmiany są w $ZARZADZANE, a skilli autora (SKILLE_AUTORA)
+# nie ma.
+SKILLE_MAESTRO=(analiza-w-poprzek przeglad-po-projekcie porzadki-notatek opis-zmiany)
 SKILLE_AUTORA=(analiza-w-poprzek przeglad-po-projekcie)
 OBS_STAN="$OBS_HOME/.claude.json"
 OBS_CLAUDE="$OBS_HOME/.local/bin/claude"
@@ -539,14 +547,15 @@ drzewo_roota() {
 # wzor_serwera <folder>: wzór drzewa $LIB z pobranych plików: start-factory.sh, skrzynka.py, start-maestro.sh,
 # umowa Maestro maestro/CLAUDE.md (w trybie autora umowa i dodatek autora maestro/CLAUDE-autor.md sklejone w jeden
 # plik, z pustą linią między nimi) i narzędzia Maestro maestro/narzedzia/{wyslij.sh,porzadki-notatek.sh,
-# pokazanie-szkicu.py,upowaznienie.py} w obu trybach (hak pokazanie-szkicu.py jest w ustawieniach Maestro tylko
-# w trybie autora, hak upowaznienie.py w obu).
+# pokazanie-szkicu.py,upowaznienie.py,dziennik-decyzji.py} w obu trybach (oba haki są w ustawieniach Maestro w obu
+# trybach).
 # Skrypty i narzędzia mają tryb 0755, umowa 0644.
 wzor_serwera() {
   local wzor="$1" plik
   mkdir -p -- "$wzor/maestro/narzedzia" || przerwij "Nie mogę założyć wzoru plików serwera $wzor."
   for plik in start-factory.sh skrzynka.py start-maestro.sh maestro/narzedzia/wyslij.sh \
-    maestro/narzedzia/porzadki-notatek.sh maestro/narzedzia/pokazanie-szkicu.py maestro/narzedzia/upowaznienie.py; do
+    maestro/narzedzia/porzadki-notatek.sh maestro/narzedzia/pokazanie-szkicu.py maestro/narzedzia/dziennik-decyzji.py \
+    maestro/narzedzia/upowaznienie.py; do
     cp -- "$POBRANE/$plik" "$wzor/$plik" || przerwij "Nie mogę położyć $plik we wzorze plików serwera."
     chmod 0755 "$wzor/$plik" || przerwij "Nie mogę ustawić trybu $plik we wzorze plików serwera."
   done
@@ -920,6 +929,33 @@ else
   gotowe "obraz przeglądarki do testów aplikacji pobrany"
 fi
 
+# Dockerfile obrazu projektu na standardowe wyjście: obraz przeglądarki, python3-pip, gitleaks i mise z sumami
+# SHA-256 instalatora, a na końcu sprawdzenie, że obraz ma programy z required-programs.json zabezpieczeń.
+dockerfile_projektu() {
+  cat << DOCKERFILE
+FROM $OBRAZ_PRZEGLADARKI
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_WERSJA}/gitleaks_${GITLEAKS_WERSJA}_linux_x64.tar.gz \\
+  && echo "$GITLEAKS_SUMA  /tmp/gitleaks.tar.gz" | sha256sum -c - \\
+  && tar -xzf /tmp/gitleaks.tar.gz --no-same-owner -C /usr/local/bin gitleaks \\
+  && chmod 0755 /usr/local/bin/gitleaks && rm -f /tmp/gitleaks.tar.gz
+RUN curl -fsSL -o /usr/local/bin/mise https://github.com/jdx/mise/releases/download/v${MISE_WERSJA}/mise-v${MISE_WERSJA}-linux-x64 \\
+  && echo "$MISE_SUMA  /usr/local/bin/mise" | sha256sum -c - \\
+  && chmod 0755 /usr/local/bin/mise
+RUN command -v git && command -v python3 && command -v gitleaks && command -v mise && command -v pip3
+DOCKERFILE
+}
+
+# Obraz projektu: konto factory buduje go raz z Dockerfile podanego przez standardowe wejście, bez kontekstu budowy.
+if docker_factory image inspect "$OBRAZ_PROJEKTU" > /dev/null 2>&1; then
+  gotowe "obraz projektu już jest"
+else
+  napisz "  Buduję obraz projektu, w którym biegnie kod aplikacji bez loginów i kluczy: ok. 150 MB pobierania."
+  dockerfile_projektu | docker_factory build -t "$OBRAZ_PROJEKTU" - \
+    || przerwij "Nie mogę zbudować obrazu projektu $OBRAZ_PROJEKTU. Sprawdź sieć i wolne miejsce na dysku (df -h), potem uruchom instalator ponownie."
+  gotowe "obraz projektu zbudowany"
+fi
+
 # --- 5. logowania ------------------------------------------------------------------------------------------
 
 etap 5 "Logowania"
@@ -979,8 +1015,8 @@ przejscie_plikow_maestro() {
 }
 
 # przejscie_skilli_maestro: tryb użytkownika. Konto maestro przenosi każdy osobisty skill Maestro
-# z SKILLE_MAESTRO z ~/.claude/skills do $OBS_DIR/skille-przed-instalatorem-$CZAS/: skill porzadki-notatek jest
-# w $ZARZADZANE, a skille autora u użytkownika nie ma; kopia w folderze skilli dalej byłaby skillem. Przeniesienie
+# z SKILLE_MAESTRO z ~/.claude/skills do $OBS_DIR/skille-przed-instalatorem-$CZAS/: skille porzadki-notatek i
+# opis-zmiany są w $ZARZADZANE, a skille autora u użytkownika nie ma; kopia w folderze skilli dalej byłaby skillem. Przeniesienie
 # ustawia ZMIANA_SKILLA=1 (restart sesji w etapie 7). Inne skille zostają.
 przejscie_skilli_maestro() {
   local skill kopia="$OBS_DIR/skille-przed-instalatorem-$CZAS" przeniesione=0
@@ -998,11 +1034,28 @@ przejscie_skilli_maestro() {
   done
 }
 
+# retencja_kopii_skilla <folder skilla>: tryb autora (higiena H3). Konto maestro usuwa z folderu skilla Maestro
+# wszystkie kopie SKILL.md.przed-instalatorem-* poza najnowszą według nazwy (czas w nazwie), bo każda instalacja
+# ze zmienionym skillem dokłada kopię. Inne pliki folderu, także ręczne kopie Maestro, zostają.
+retencja_kopii_skilla() {
+  local folder="$1" kopie kopia
+  kopie=$(sudo -u maestro find "$folder" -maxdepth 1 -type f -name 'SKILL.md.przed-instalatorem-*' -printf '%f\n') \
+    || przerwij "Konto maestro nie może odczytać kopii skilla w $folder."
+  kopie=$(printf '%s\n' "$kopie" | LC_ALL=C sort | sed '$d')
+  while IFS= read -r kopia; do
+    [ -n "$kopia" ] || continue
+    sudo -u maestro rm -f -- "$folder/$kopia" \
+      || przerwij "Konto maestro nie może usunąć starszej kopii skilla $folder/$kopia."
+    gotowe "starsza kopia skilla Maestro $folder/$kopia usunięta (zostaje najnowsza)"
+  done <<< "$kopie"
+}
+
 przejscie_plikow_maestro
 gotowe "umowa i narzędzia Maestro w plikach roota $LIB/maestro"
 
 # Skille Maestro w trybie autora (osobiste skille Claude Code konta maestro, SKILLE_MAESTRO): wzór zastępuje
-# inną treść, poprzednia wersja zostaje jako kopia zapasowa. Nowy albo zmieniony skill restartuje sesję Maestro
+# inną treść, poprzednia wersja zostaje jako kopia zapasowa, a ze starszych kopii zostaje najnowsza
+# (retencja_kopii_skilla). Nowy albo zmieniony skill restartuje sesję Maestro
 # w etapie 7, bo działająca sesja Claude Code nie widzi folderu skilli, którego nie było przy jej starcie. W trybie
 # użytkownika osobiste skille Maestro wychodzą z folderu skilli (przejscie_skilli_maestro).
 ZMIANA_SKILLA=0
@@ -1029,6 +1082,7 @@ if [ "$TRYB" = autor ]; then
       ZMIANA_SKILLA=1
       gotowe "skill Maestro $skill zapisany"
     fi
+    retencja_kopii_skilla "$OBS_SKILLE/$skill"
   done
 else
   przejscie_skilli_maestro
@@ -1039,14 +1093,15 @@ fi
 # dla Edit ($zakazy). Inne wpisy permissions zostają, nowe dochodzą bez duplikatów, a znika każdy wpis z folderem
 # $SERWER/zaufane z v1.0.4, każdy folder konta factory spoza $foldery w additionalDirectories (w trybie użytkownika
 # także laboratorium), każda reguła allow z folderem konta factory i w trybie użytkownika reguła deny laboratorium.
-# Zapis narzędziami plikowymi także w archiwum notatek, bez pytania (umowa, „Pamięć”). Dwa haki uruchamiają
+# Zapis narzędziami plikowymi także w archiwum notatek, bez pytania (umowa, „Pamięć”). Narzędzie dziennika decyzji
+# ($dziennik) biegnie bez pytania: reguła Bash(…) obejmuje też narzędzie Monitor (dokumentacja Claude Code, „Tools
+# reference”), którym Maestro je uruchamia przy każdej decyzji człowieka (umowa, „Pamięć”). Dwa haki uruchamiają
 # sprawdzenie notatek z $LIB/maestro/narzedzia bez duplikatu: SessionStart przy każdym starcie sesji (także
 # wznowieniu i po kompaktowaniu) i UserPromptSubmit z --co-miesiac raz na miesiąc kalendarzowy; polecenia z dawną
-# ścieżką narzędzia w folderze Maestro znikają, a inne haki zostają. W trybie autora hak PreToolUse z matcherem
-# $matcher_pokazania uruchamia sprawdzenie pokazania szkicu ($pokazanie) przed wysłaniem szkicu pozycji
-# laboratorium; w trybie użytkownika jego polecenie znika, a blok, który miał tylko je, znika razem z nim. W obu
-# trybach osobny blok PreToolUse z matcherem $matcher_upowaznienia uruchamia sprawdzenie upoważnienia
-# ($upowaznienie) przed wysłaniem decyzji Maestro z upoważnienia człowieka; dochodzi raz, bez ruszania innych bloków.
+# ścieżką narzędzia w folderze Maestro znikają, a inne haki zostają. W obu trybach blok PreToolUse z matcherem
+# $matcher_pokazania uruchamia hak kierunku ($pokazanie) przed wysłaniem opisu zmiany do Factory, a po nim osobny blok
+# PreToolUse z matcherem $matcher_upowaznienia uruchamia sprawdzenie upoważnienia ($upowaznienie) przed wysłaniem
+# decyzji Maestro z upoważnienia człowieka; każdy dochodzi raz, bez ruszania innych bloków.
 ARGI_USTAWIEN=(--arg notatki "$NOTATKI" --arg serwer "$SERWER" --arg skrzynka "$SKRZYNKA" --arg zaufane "$SERWER/zaufane"
   --arg lab "$LAB_DIR" --arg projekty "$FAB_HOME/projekty" --arg dom "$FAB_HOME"
   --arg zestaw "$ZESTAW" --arg tryb "$TRYB"
@@ -1058,15 +1113,17 @@ ARGI_USTAWIEN=(--arg notatki "$NOTATKI" --arg serwer "$SERWER" --arg skrzynka "$
   --arg matcher_pokazania "Bash|Monitor|Agent"
   --arg upowaznienie "$LIB/maestro/narzedzia/upowaznienie.py"
   --arg matcher_upowaznienia "Bash|Monitor"
+  --arg dziennik "Bash($LIB/maestro/narzedzia/dziennik-decyzji.py *)"
   --arg archiwum_notatek "$ARCHIWUM_NOTATEK")
 WARUNEK_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serwer, $projekty, $zestaw] end) as $foldery
   | ((if $tryb == "autor" then ["Edit(/\($lab)/**)"] else [] end) + ["Edit(/\($projekty)/**)"]) as $zakazy
-  | .cleanupPeriodDays == 365 and .autoMemoryDirectory == $notatki
+  | .cleanupPeriodDays == 1825 and .autoMemoryDirectory == $notatki
   and .inputNeededNotifEnabled == true and .agentPushNotifEnabled == true and .remoteControlAtStartup == true
   and ($foldery - (.permissions.additionalDirectories // []) | length == 0)
   and ([.permissions.additionalDirectories[]? | select(type == "string" and (. == $dom or startswith($dom + "/")))
       | select(. as $f | any($foldery[]; . == $f) | not)] | length == 0)
-  and (["Edit(/\($skrzynka)/**)", "Edit(/\($archiwum_notatek)/**)"] - (.permissions.allow // []) | length == 0)
+  and (["Edit(/\($skrzynka)/**)", "Edit(/\($archiwum_notatek)/**)", $dziennik] - (.permissions.allow // [])
+    | length == 0)
   and ([.permissions.allow[]? | select(contains($zaufane) or contains($dom))] | length == 0)
   and ($zakazy - (.permissions.deny // []) | length == 0)
   and ($tryb == "autor" or (any(.permissions.deny[]?; . == "Edit(/\($lab)/**)") | not))
@@ -1074,15 +1131,13 @@ WARUNEK_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$se
   and any(.hooks.UserPromptSubmit[]?.hooks[]?; .type == "command" and .command == $porzadki_miesiac)
   and (any(.hooks.SessionStart[]?.hooks[]?; .type == "command" and .command == $stary_porzadki) | not)
   and (any(.hooks.UserPromptSubmit[]?.hooks[]?; .type == "command" and .command == $stary_porzadki_miesiac) | not)
-  and (if $tryb == "autor"
-    then any(.hooks.PreToolUse[]?; .matcher == $matcher_pokazania
-      and any(.hooks[]?; .type == "command" and .command == $pokazanie))
-    else (any(.hooks.PreToolUse[]?.hooks[]?; .type == "command" and .command == $pokazanie) | not) end)
+  and any(.hooks.PreToolUse[]?; .matcher == $matcher_pokazania
+    and any(.hooks[]?; .type == "command" and .command == $pokazanie))
   and any(.hooks.PreToolUse[]?; .matcher == $matcher_upowaznienia
     and any(.hooks[]?; .type == "command" and .command == $upowaznienie))'
 FILTR_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serwer, $projekty, $zestaw] end) as $foldery
   | ((if $tryb == "autor" then ["Edit(/\($lab)/**)"] else [] end) + ["Edit(/\($projekty)/**)"]) as $zakazy
-  | . + {cleanupPeriodDays: 365, autoMemoryDirectory: $notatki,
+  | . + {cleanupPeriodDays: 1825, autoMemoryDirectory: $notatki,
   inputNeededNotifEnabled: true, agentPushNotifEnabled: true, remoteControlAtStartup: true}
   | .permissions = (.permissions // {})
   | .permissions.additionalDirectories = ((.permissions.additionalDirectories // [])
@@ -1090,7 +1145,7 @@ FILTR_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serw
           and (. as $f | any($foldery[]; . == $f) | not)) | not))
         as $a | $a + ($foldery - $a))
   | .permissions.allow = ((.permissions.allow // []) | map(select((contains($zaufane) or contains($dom)) | not)) as $a
-      | $a + (["Edit(/\($skrzynka)/**)", "Edit(/\($archiwum_notatek)/**)"] - $a))
+      | $a + (["Edit(/\($skrzynka)/**)", "Edit(/\($archiwum_notatek)/**)", $dziennik] - $a))
   | .permissions.deny = ((.permissions.deny // []) | map(select((. == "Edit(/\($lab)/**)" and $tryb != "autor") | not))
       as $a | $a + ($zakazy - $a))
   | .hooks = (.hooks // {})
@@ -1109,14 +1164,9 @@ FILTR_USTAWIEN='(if $tryb == "autor" then [$serwer, $lab, $projekty] else [$serw
       | if any($s[]?.hooks[]?; .type == "command" and .command == $porzadki_miesiac) then $s
         else $s + [{hooks: [{type: "command", command: $porzadki_miesiac}]}] end)
   | .hooks.PreToolUse = ((.hooks.PreToolUse // [])
-      | if $tryb == "autor" then
-          (if any(.[]?; .matcher == $matcher_pokazania
-              and any(.hooks[]?; .type == "command" and .command == $pokazanie)) then .
-           else . + [{matcher: $matcher_pokazania, hooks: [{type: "command", command: $pokazanie}]}] end)
-        else map(if any(.hooks[]?; .type == "command" and .command == $pokazanie)
-            then (.hooks |= map(select((.type == "command" and .command == $pokazanie) | not)))
-              | select(.hooks | length > 0)
-            else . end) end
+      | if any(.[]?; .matcher == $matcher_pokazania
+          and any(.hooks[]?; .type == "command" and .command == $pokazanie)) then .
+        else . + [{matcher: $matcher_pokazania, hooks: [{type: "command", command: $pokazanie}]}] end
       | if any(.[]?; .matcher == $matcher_upowaznienia
           and any(.hooks[]?; .type == "command" and .command == $upowaznienie)) then .
         else . + [{matcher: $matcher_upowaznienia, hooks: [{type: "command", command: $upowaznienie}]}] end)'
@@ -1213,7 +1263,7 @@ if [ "$ZMIANA_RETENCJI" -eq 1 ]; then
 fi
 systemctl enable --now maestro-retencja.timer > /dev/null 2>&1 \
   || przerwij "Nie mogę włączyć zadania maestro-retencja.timer."
-gotowe "zadanie retencji włączone (pliki archiwum starsze niż 365 dni; notatki i archiwum notatek zostają)"
+gotowe "zadanie retencji włączone (pliki archiwum starsze niż 1825 dni, czyli 5 lat; notatki i archiwum notatek zostają)"
 
 # --- 9. pliki Factory ---------------------------------------------------------------------------------------
 
@@ -1337,13 +1387,15 @@ przejscie_skilli_factory() {
 
 # zestaw_factory: tryb użytkownika. Wzór zestawu to archiwum rozpakowane w $TMP/zestaw przed pobraniem plików: z wydania
 # WERSJA (archiwum_z_wydania) albo z --zestaw (archiwum_z_opcji). drzewo_roota kładzie zestaw w $ZESTAW i skille zestawu
-# ze skillem porzadki-notatek Maestro z pobranych plików w $ZARZADZANE.
+# ze skillami Maestro porzadki-notatek i opis-zmiany z pobranych plików w $ZARZADZANE.
 zestaw_factory() {
   [ -d "$TMP/zestaw/skills" ] || przerwij "Zestaw Factory nie ma folderu skills."
   [ ! -e "$TMP/zestaw/skills/porzadki-notatek" ] || przerwij "Zestaw Factory ma skill porzadki-notatek, który jest skillem Maestro."
-  mkdir -p -- "$TMP/zarzadzane/porzadki-notatek"
+  [ ! -e "$TMP/zestaw/skills/opis-zmiany" ] || przerwij "Zestaw Factory ma skill opis-zmiany, który jest skillem Maestro."
+  mkdir -p -- "$TMP/zarzadzane/porzadki-notatek" "$TMP/zarzadzane/opis-zmiany"
   cp -R -- "$TMP/zestaw/skills/." "$TMP/zarzadzane/"
   cp -- "$POBRANE/maestro/skills/porzadki-notatek/SKILL.md" "$TMP/zarzadzane/porzadki-notatek/SKILL.md"
+  cp -- "$POBRANE/maestro/skills/opis-zmiany/SKILL.md" "$TMP/zarzadzane/opis-zmiany/SKILL.md"
   folder_systemu "${ZARZADZANE%/.claude/skills}" root:root 0755
   drzewo_roota "$TMP/zestaw" "$ZESTAW" zestaw
   drzewo_roota "$TMP/zarzadzane" "$ZARZADZANE" zarzadzane
@@ -1409,7 +1461,7 @@ else
     KLON_BYL=0
   fi
   zestaw_factory
-  # Etap 7 startuje sesję Maestro przed założeniem $ZARZADZANE (ze skillem porzadki-notatek), a działająca sesja
+  # Etap 7 startuje sesję Maestro przed $ZARZADZANE (skille porzadki-notatek i opis-zmiany), a działająca sesja
   # nie widzi folderu skilli, którego nie było przy jej starcie: zmiana drzewa $ZARZADZANE restartuje sesję.
   if [ "$DRZEWO_ZMIENIONE" -eq 1 ] && systemctl is-active --quiet maestro.service; then
     systemctl restart maestro.service || napisz "  Uwaga: usługa maestro.service nie wystartowała; szczegóły na liście sprawdzeń."
@@ -1512,6 +1564,23 @@ przegladarka_testow() {
     case "$dom" in
       *"<body>proba</body>"*) [ "$naglowek" = "89504e470d0a1a0a" ] && wynik=0 ;;
     esac
+  fi
+  sudo -u factory rm -rf -- "$folder"
+  return "$wynik"
+}
+
+# kontener_projektu_bez_kluczy: dodatni sygnał; kontener obrazu projektu bez sieci z montowaniami scripts/kontener.py
+# (folder kodu do zapisu, .git i .claude tylko do odczytu, HOME w /tmp) widzi swój .git, a nie widzi loginu GitHuba,
+# loginu Claude ani kluczy konta factory. Folder próbny w /tmp zakłada i sprząta konto factory.
+kontener_projektu_bez_kluczy() {
+  local folder wynik=1
+  folder=$(sudo -u factory mktemp -d /tmp/factory-projekt.XXXXXX) || return 1
+  if sudo -u factory mkdir "$folder/.git" \
+    && docker_factory run --rm --network none -w "$folder" -v "$folder:$folder" -v "$folder/.git:$folder/.git:ro" \
+      --tmpfs "$folder/.claude:ro" -e HOME=/tmp "$OBRAZ_PROJEKTU" sh -c \
+      'test -d "$1/.git" && ! test -e "$2/.config/gh" && ! test -e "$2/.claude" && ! test -e "$2/.secrets"' \
+      sh "$folder" "$FAB_HOME"; then
+    wynik=0
   fi
   sudo -u factory rm -rf -- "$folder"
   return "$wynik"
@@ -1878,9 +1947,12 @@ sprawdz "Docker bez roota na koncie factory" "systemctl --user status docker na 
 sprawdz "przeglądarka do testów aplikacji otwiera bez sieci próbny plik z parametrem w adresie i robi jego zrzut" \
   "obraz przeglądarki na koncie factory (docker image inspect $OBRAZ_PRZEGLADARKI); uruchom instalator ponownie" \
   przegladarka_testow
+sprawdz "kontener projektu nie widzi loginu GitHuba, loginu Claude ani kluczy konta factory" \
+  "obraz projektu na koncie factory (docker image inspect $OBRAZ_PROJEKTU); uruchom instalator ponownie" \
+  kontener_projektu_bez_kluczy
 sprawdz "mise dla konta factory ($MISE_WERSJA)" \
   "sudo -u factory mise --version i plik /usr/local/bin/mise" mise_w_wersji_instalatora
-sprawdz "gitleaks w wersji z szablonu CI ($GITLEAKS_WERSJA)" \
+sprawdz "gitleaks w wersji GITLEAKS_WERSJA ($GITLEAKS_WERSJA)" \
   "sudo -u factory gitleaks version i plik /usr/local/bin/gitleaks" gitleaks_w_wersji_szablonu
 if [ "$TRYB" = autor ]; then
   sprawdz "laboratorium sklonowane" "folder $LAB_DIR" klon_laboratorium

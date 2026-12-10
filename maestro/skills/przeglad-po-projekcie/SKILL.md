@@ -53,12 +53,13 @@ Po każdej odpowiedzi zapisuję w szkicu: sprawa, słowa człowieka w cudzysłow
 
 Po kolei, jedna pozycja naraz, tylko gdy w Factory nic się nie buduje (umowa):
 
-1. Opis w pełnym wzorze ([[opis-zmiany-wzor]]): problem i tabela przyczyn, potem części Przykład (na tym projekcie, kryteria jako kroki ze sprawdzeniem), Pod spodem, Co się zmieni, Po co w strategii (z najbliższym konfliktem), Czego nie zbuduję, Czego nie wiem, Granice; przypięcie do piramidy (zakład, miara, cel 90 dni). Plik `notatki/szkice/pozycja-<n>-<nazwa>.md`.
-2. Niezależny subagent dostaje tylko ścieżkę szkicu, pliki zasad (strategia, umowa, najprostsze rozwiązanie) i **opis prawdziwego zdarzenia z projektu**, które pozycja ma naprawić, bez mojej rekomendacji: „znajdź do 3 konfliktów albo luk” ([[lista-kontrolna-zgodnosci]]) oraz **„odtwórz to zdarzenie krok po kroku na mechanizmie z pozycji: w którym kroku i czym zostałoby złapane? Jeśli nie zostałoby złapane, to luka numer 1”**. Sam robię to samo przed pokazaniem opisu człowiekowi: każde „na starcie”, „sprawdza” zamieniam na konkretny krok i konkretny sposób sprawdzenia. (2026-11-10: kryterium „sprawdzenie tylko do odczytu” nie złapałoby „must be root” z sprawdz-film; złapał to człowiek, nie ja ani subagent.) Poprawiam szkic.
-3. Człowiek dostaje cały opis raz, przed wysłaniem do Factory.
-4. Wysyłam Factory szkic z prośbą „sprawdź pozycję” (do `/home/factory/fabryka`).
-5. Po odpowiedzi Factory: tylko sprawy do decyzji i pytanie akceptacji narzędziem pytań (wiersz 20), z całą treścią potrzebną do decyzji w samym okienku, nie nad nim.
-6. Zaakceptowaną pozycję wysyłam do zapisu z cytatem akceptacji człowieka. Następna pozycja.
+Każdą pozycję prowadzę skillem `opis-zmiany` (pozycja laboratorium, folder `/home/factory/fabryka`):
+
+1. Kierunek pozycji w 1–2 zdaniach z linią `kierunek:` i odpowiedź człowieka, według skilla.
+2. Opis według wzoru skilla, z częściami laboratorium: Przykład na tym projekcie (kryteria jako kroki ze sprawdzeniem), Pod spodem, Co się zmieni, Po co w strategii (z najbliższym konfliktem i przypięciem do piramidy: zakład, miara, cel 90 dni). Plik `notatki/szkice/pozycja-<n>-<nazwa>.md`.
+3. Niezależny agent według skilla: najpierw sam rozkłada problem na przyczyny, a dopiero potem otwiera opis. Jako dowody dostaje słowa człowieka i **opis prawdziwego zdarzenia z projektu**, które pozycja ma naprawić, bez mojej rekomendacji, a dodatkowo polecenie **„odtwórz to zdarzenie krok po kroku na mechanizmie z pozycji: w którym kroku i czym zostałoby złapane? Jeśli nie zostałoby złapane, to luka numer 1”**. Sam robię to samo przed wysłaniem opisu: każde „na starcie”, „sprawdza” zamieniam na konkretny krok i konkretny sposób sprawdzenia. (2026-11-10: kryterium „sprawdzenie tylko do odczytu” nie złapałoby „must be root” z sprawdz-film; złapał to człowiek, nie ja ani subagent.) Poprawiam opis i mówię człowiekowi, co zmienił agent.
+4. Wysyłam opis Factory według skilla.
+5. Po odpowiedzi Factory: jedno pytanie akceptacji według skilla (wiersz 20). Factory zapisuje pozycję dopiero po akceptacji. Następna pozycja.
 
 ## Zasady pisania do człowieka w tej procedurze
 
