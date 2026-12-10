@@ -30,7 +30,7 @@ Przeniesienie idzie bez pytania człowieka. Notatek nie kasuję: każdy fragment
 - Otwarte tematy: sprawy w toku i wszystko, na co ktoś jeszcze czeka.
 - Prośby „nie zależy” z listy końcowej, w pełnej treści, aż do wysłania listy końcowej (umowa, „Lista końcowa”).
 - Sumy SHA-256 plików bloków roota, zanim człowiek wkleił blok i zanim porównałem sumy po wklejeniu (umowa, „Polecenia roota”).
-- Adresy makiet przy nazwie projektu albo zmiany.
+- Adresy prototypów (link artefaktu albo podglądu) przy nazwie projektu albo zmiany, także zmian na liście „do publikacji”.
 - Poprzedni stan zmian w panelach usług (umowa, „Panele usług”).
 - W tablicy `MEMORY.md`: cel, to, co w toku, zasady przyjęte przez człowieka i linie do procedur.
 - Wpisy dziennika decyzji ze stanem „obowiązuje”, bez zmiany żadnego znaku.

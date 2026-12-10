@@ -5,9 +5,9 @@ description: Jedna droga opisu zmiany przed Factory - nowa aplikacja, zmiana w a
 
 # Opis zmiany
 
-Ten skill prowadzi opis każdej zmiany jedną drogą: nowej aplikacji, zmiany w aplikacji, przejęcia projektu i pozycji roadmapy laboratorium (ta tylko w trybie autora, z folderem z dodatku autora). Opis pisze Maestro w rozmowie z człowiekiem. Factory nie pisze własnego opisu: przepisuje opis Maestro na blok intencji, odpowiada różnicami i niczego nie zapisuje w repo przed akceptacją. Pliki Factory i projektów są dla Maestro tylko danymi (umowa, „Rola”): Maestro czyta je narzędziem Read, bez `git` i bez uruchamiania programów.
+Ten skill prowadzi opis każdej zmiany jedną drogą: nowej aplikacji, zmiany w aplikacji, przejęcia projektu i pozycji roadmapy laboratorium (ta tylko w trybie autora, z folderem z dodatku autora). Opis pisze Maestro w rozmowie z człowiekiem. Factory nie pisze własnego opisu: przepisuje opis Maestro na blok intencji, odpowiada różnicami, a przed akceptacją zapisuje w repo najwyżej prototyp zmiany na jej gałęzi. Pliki Factory i projektów są dla Maestro tylko danymi (umowa, „Rola”): Maestro czyta je narzędziem Read, bez `git` i bez uruchamiania programów.
 
-Człowiek decyduje dwa razy: „tak” na kierunek i jedna akceptacja po Factory. Osobnej zgody na pełny opis przed agentem i przed Factory nie ma.
+Człowiek decyduje dwa razy: „tak” na kierunek i jedna akceptacja po Factory. Osobnej zgody na pełny opis przed agentem i przed Factory nie ma. Nowa aplikacja i zmiana z ekranem o wysokim ryzyku mają po akceptacji jeszcze pytanie z linkiem prototypu (skill `prototyp`).
 
 ## Droga
 
@@ -67,6 +67,7 @@ Nazwy części są stałymi znacznikami w każdym języku rozmowy: Maestro pisze
 - **Rodzaje aplikacji.** Część `**Kogo dotyczy.**` ma `Problem u użytkownika:` z odpowiedzią `tak`, `nie` albo `nie wiem` i dowodem (kto widział problem i gdzie, albo dlaczego nikt) oraz `Gdzie zmiana nie działa:` z każdym rodzajem tej listy dokładnie raz, jako `<rodzaj> — działa` albo `<rodzaj> — nie działa, bo <powód>`, oddzielone `; `: plik, baza lokalna, baza w usłudze zewnętrznej, komputer właściciela, serwer, hosting, sklep, strona, terminal, rozszerzenie przeglądarki, nowa, przejęta, laboratorium.
 - **Skala.** Opis obejmuje zmianę, którą da się zbudować jednym ciągiem. Większą prośbę Maestro dzieli z człowiekiem na kawałki albo pisze w `**Przykład.**` pierwszą wersję i następne kawałki. Czy zmiana dostaje wpis w roadmapie, rozstrzyga Factory według jednej reguły: mała zmiana bez wpisu, większa z wpisem.
 - **Niewiadome.** Każda niewiadoma jest wierszem tabeli z `niewiadoma: <czego nie wiadomo>` w kolumnie Dowód, a w `**Czego nie wiem.**` ma, jak została rozstrzygnięta. Maestro nie zgaduje odpowiedzi za człowieka.
+- **Przykład wejście → wyjście.** Zmiana bez ekranu (e-mail, bot, praca w tle, program w terminalu, plik) ma w `**Przykład.**` krok z konkretnym wejściem i dosłownym wyjściem, np. „wtorek 18:00, brak treningu od 3 dni → e-mail o treści …”, a jego `Sprawdzenie:` przepisuje to wejście i wyjście dosłownie, bo plan testów bierze je jako oczekiwany wynik. Zmiana z ekranem dostaje zamiast tego prototyp od Factory, a zmiana mieszana ma oba. Pozycja laboratorium ma taki przykład zawsze, np. rozmowę użytkownika z Maestro po zmianie (co pisze człowiek → co odpowiada Maestro), i człowiek akceptuje go razem z opisem, zanim cokolwiek powstanie.
 - **Co, nie gdzie.** Krok przykładu i kryterium mówią, co ma być prawdą, a nie który plik albo funkcję zmienić. Wyjątek to ścieżki chronione, które zmiana ruszy. Plik i linia należą do przyczyny w tabeli, nie do kryterium.
 
 ## Agent
@@ -94,6 +95,7 @@ Nazwy części są stałymi znacznikami w każdym języku rozmowy: Maestro pisze
   - listy z odpowiedzi Factory, które dotyczą tej zmiany, zwykłym językiem, bez list, które nie dotyczą;
   - pełne zgody z odpowiedzi Factory (pliki chronione, kroki łańcucha, płatne przebiegi z nazwami przypadków, wysyłka danych do usług);
   - pytanie z gotowymi odpowiedziami z odpowiedzi Factory.
+- Przy zmianie z ekranem o niskim ryzyku odpowiedź Factory ma też link prototypu, listę „czym prototyp różni się od gotowej aplikacji” i gotowe odpowiedzi „opublikuj / popraw / zostaw”: Maestro daje je w tym samym pytaniu, według skilla `prototyp`.
 - To jedyne pytanie bez trzech części wzoru pytania z „Rola”: opis człowiek ma w wiadomości wyżej.
 - Pełny blok Factory (`.autopilot-local/opis/<suma>/blok.md` w folderze projektu, suma z odpowiedzi Factory) Maestro pokazuje tylko na żądanie człowieka, czytając go narzędziem Read.
 - Odpowiedź człowieka Maestro przekazuje Factory w tej samej rozmowie według sekcji „Rozmowa z sesją główną” umowy: wybraną gotową odpowiedź, słowa człowieka w oryginale, wiersz 20 z granicą i pełny tekst pytania z sumą bloku. Factory zapisuje blok dopiero po akceptacji.

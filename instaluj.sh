@@ -16,10 +16,10 @@ set -euo pipefail
 # użytkownika).
 
 REPO="lukeblonski/maestro-install"
-WERSJA="v1.0.26"
+WERSJA="v1.0.27"
 # Suma SHA-256 pliku zestaw-factory.tar.gz wydania WERSJA, zrobionego przez scripts/zestaw_factory.py z tagu
 # zestaw-<WERSJA> laboratorium; 64 zera do przypięcia przy wydaniu.
-ZESTAW_SUMA="c7207af32183f6aa839599aa7cc8d20c8b5e4882311c2baa8ef469ea1889529f"
+ZESTAW_SUMA="47fe4d4ef82be3ce9ae4d2b311a2c3d76f56d7d282fb7cb03b2cd456ded1e597"
 
 # gitleaks w jedynej wersji Factory: na koncie i w obrazie projektu (dockerfile_projektu), i suma SHA-256
 # archiwum linux_x64 z oficjalnego pliku sum tego wydania (gitleaks_8.30.1_checksums.txt).
@@ -66,6 +66,7 @@ PLIKI=(
   "maestro/skills/przeglad-po-projekcie/SKILL.md"
   "maestro/skills/porzadki-notatek/SKILL.md"
   "maestro/skills/opis-zmiany/SKILL.md"
+  "maestro/skills/prototyp/SKILL.md"
 )
 
 # Pliki serwera w jednym drzewie roota (wzor_serwera, drzewo_roota): skrypty startowe, wykonawca rozmowy, umowa Maestro
@@ -98,9 +99,8 @@ ARCHIWUM_NOTATEK="$OBS_DIR/archiwum-notatek"
 OBS_SETTINGS="$OBS_HOME/.claude/settings.json"
 OBS_SKILLE="$OBS_HOME/.claude/skills"
 # Osobiste skille Claude Code konta maestro w trybie autora: wzór każdego to maestro/skills/<nazwa>/SKILL.md
-# z PLIKI. W trybie użytkownika skille porzadki-notatek i opis-zmiany są w $ZARZADZANE, a skilli autora (SKILLE_AUTORA)
-# nie ma.
-SKILLE_MAESTRO=(analiza-w-poprzek przeglad-po-projekcie porzadki-notatek opis-zmiany)
+# z PLIKI. W trybie użytkownika skille spoza SKILLE_AUTORA są w $ZARZADZANE, a skilli autora nie ma.
+SKILLE_MAESTRO=(analiza-w-poprzek przeglad-po-projekcie porzadki-notatek opis-zmiany prototyp)
 SKILLE_AUTORA=(analiza-w-poprzek przeglad-po-projekcie)
 OBS_STAN="$OBS_HOME/.claude.json"
 OBS_CLAUDE="$OBS_HOME/.local/bin/claude"
@@ -1014,10 +1014,9 @@ przejscie_plikow_maestro() {
   done
 }
 
-# przejscie_skilli_maestro: tryb użytkownika. Konto maestro przenosi każdy osobisty skill Maestro
-# z SKILLE_MAESTRO z ~/.claude/skills do $OBS_DIR/skille-przed-instalatorem-$CZAS/: skille porzadki-notatek i
-# opis-zmiany są w $ZARZADZANE, a skille autora u użytkownika nie ma; kopia w folderze skilli dalej byłaby skillem. Przeniesienie
-# ustawia ZMIANA_SKILLA=1 (restart sesji w etapie 7). Inne skille zostają.
+# przejscie_skilli_maestro: tryb użytkownika. Konto maestro przenosi każdy skill z SKILLE_MAESTRO z ~/.claude/skills
+# do $OBS_DIR/skille-przed-instalatorem-$CZAS/: te skille są w $ZARZADZANE albo ich nie ma, a kopia w folderze skilli
+# byłaby skillem. Przeniesienie ustawia ZMIANA_SKILLA=1 (restart sesji w etapie 7). Inne skille zostają.
 przejscie_skilli_maestro() {
   local skill kopia="$OBS_DIR/skille-przed-instalatorem-$CZAS" przeniesione=0
   for skill in "${SKILLE_MAESTRO[@]}"; do
@@ -1053,11 +1052,10 @@ retencja_kopii_skilla() {
 przejscie_plikow_maestro
 gotowe "umowa i narzędzia Maestro w plikach roota $LIB/maestro"
 
-# Skille Maestro w trybie autora (osobiste skille Claude Code konta maestro, SKILLE_MAESTRO): wzór zastępuje
-# inną treść, poprzednia wersja zostaje jako kopia zapasowa, a ze starszych kopii zostaje najnowsza
-# (retencja_kopii_skilla). Nowy albo zmieniony skill restartuje sesję Maestro
-# w etapie 7, bo działająca sesja Claude Code nie widzi folderu skilli, którego nie było przy jej starcie. W trybie
-# użytkownika osobiste skille Maestro wychodzą z folderu skilli (przejscie_skilli_maestro).
+# Skille Maestro w trybie autora (osobiste skille konta maestro, SKILLE_MAESTRO): wzór zastępuje inną treść, poprzednia
+# wersja zostaje jako kopia, a ze starszych kopii najnowsza (retencja_kopii_skilla). Nowy albo zmieniony skill
+# restartuje sesję Maestro w etapie 7, bo działająca sesja nie widzi folderu skilli, którego nie było przy jej starcie.
+# W trybie użytkownika skille wychodzą z folderu skilli (przejscie_skilli_maestro).
 ZMIANA_SKILLA=0
 if [ "$TRYB" = autor ]; then
   for skill in "${SKILLE_MAESTRO[@]}"; do
@@ -1387,15 +1385,16 @@ przejscie_skilli_factory() {
 
 # zestaw_factory: tryb użytkownika. Wzór zestawu to archiwum rozpakowane w $TMP/zestaw przed pobraniem plików: z wydania
 # WERSJA (archiwum_z_wydania) albo z --zestaw (archiwum_z_opcji). drzewo_roota kładzie zestaw w $ZESTAW i skille zestawu
-# ze skillami Maestro porzadki-notatek i opis-zmiany z pobranych plików w $ZARZADZANE.
+# ze skillami Maestro spoza SKILLE_AUTORA z pobranych plików w $ZARZADZANE.
 zestaw_factory() {
   [ -d "$TMP/zestaw/skills" ] || przerwij "Zestaw Factory nie ma folderu skills."
   [ ! -e "$TMP/zestaw/skills/porzadki-notatek" ] || przerwij "Zestaw Factory ma skill porzadki-notatek, który jest skillem Maestro."
   [ ! -e "$TMP/zestaw/skills/opis-zmiany" ] || przerwij "Zestaw Factory ma skill opis-zmiany, który jest skillem Maestro."
-  mkdir -p -- "$TMP/zarzadzane/porzadki-notatek" "$TMP/zarzadzane/opis-zmiany"
+  mkdir -p -- "$TMP/zarzadzane/porzadki-notatek" "$TMP/zarzadzane/opis-zmiany" "$TMP/zarzadzane/prototyp"
   cp -R -- "$TMP/zestaw/skills/." "$TMP/zarzadzane/"
   cp -- "$POBRANE/maestro/skills/porzadki-notatek/SKILL.md" "$TMP/zarzadzane/porzadki-notatek/SKILL.md"
   cp -- "$POBRANE/maestro/skills/opis-zmiany/SKILL.md" "$TMP/zarzadzane/opis-zmiany/SKILL.md"
+  cp -- "$POBRANE/maestro/skills/prototyp/SKILL.md" "$TMP/zarzadzane/prototyp/SKILL.md"
   folder_systemu "${ZARZADZANE%/.claude/skills}" root:root 0755
   drzewo_roota "$TMP/zestaw" "$ZESTAW" zestaw
   drzewo_roota "$TMP/zarzadzane" "$ZARZADZANE" zarzadzane
@@ -1461,7 +1460,7 @@ else
     KLON_BYL=0
   fi
   zestaw_factory
-  # Etap 7 startuje sesję Maestro przed $ZARZADZANE (skille porzadki-notatek i opis-zmiany), a działająca sesja
+  # Etap 7 startuje sesję Maestro przed $ZARZADZANE (skille Maestro), a działająca sesja
   # nie widzi folderu skilli, którego nie było przy jej starcie: zmiana drzewa $ZARZADZANE restartuje sesję.
   if [ "$DRZEWO_ZMIENIONE" -eq 1 ] && systemctl is-active --quiet maestro.service; then
     systemctl restart maestro.service || napisz "  Uwaga: usługa maestro.service nie wystartowała; szczegóły na liście sprawdzeń."

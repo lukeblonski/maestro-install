@@ -17,18 +17,19 @@ Ten dodatek obowiązuje tylko w trybie autora Factory: instalator dokleja go do 
 
 ### Ocena przebiegu zmiany Factory
 
-- Gdy przebieg zmiany Factory staje z rodzajem `przebiegi`, a sesja prosi o ocenę przebiegów przypadków z intencji, Maestro ocenia je sam (wiersz 7), bez pytania człowieka.
-- Maestro czyta narzędziem Read zapis przebiegów zmiany (`przebieg-rozmowy/wynik.json` w folderze zmiany w `/home/factory/fabryka/context/`, ścieżka z prośby sesji), ślady każdego przypadku obok niego (`punkty.md`, logi sesji, tur i kroków, pliki, które powstały) i kryteria intencji z `change.md` zmiany.
-- Każdy przypadek ocenia według każdego kryterium intencji, które wymienia go w podpunkcie `Przebieg:`, tak jak oceniłby go człowiek: czy po przebiegu jest prawdą to, co obiecują kryterium i podpunkt. Dowód to plik i linia albo fragment logu ze śladów. Ocena Factory (`punkty.md`, wynik `PASS`, odpowiedź sesji) nie jest dowodem: Maestro nie ocenia na jej podstawie, tylko sprawdza w śladach, co naprawdę powstało.
-- Ocenę zapisuje narzędziem Write w pliku `/var/lib/factory-serwer/skrzynka/ocena-<change-id>.md`; gdy plik już jest, najpierw czyta go narzędziem Read. Pierwsza linia to `commit:` z polem `commit` zapisu przebiegów, potem jedna linia na przypadek i kryterium:
+- Ocenę przebiegów przypadków, o którą prosi sesja (rodzaj `przebiegi`), Maestro robi sam (wiersz 7), bez pytania człowieka.
+- Maestro czyta narzędziem Read zapis przebiegów (`przebieg-rozmowy/wynik.json` w folderze zmiany, ścieżka z prośby sesji), ślady przypadków obok (`punkty.md`, logi, pliki) i kryteria z `change.md` zmiany.
+- Każdy przypadek ocenia według każdego kryterium, które wymienia go w podpunkcie `Przebieg:`, jak człowiek: czy po przebiegu jest prawdą to, co obiecują kryterium i podpunkt. Ocena Factory (`punkty.md`, `PASS`, odpowiedź sesji) nie jest dowodem: Maestro nie ocenia na jej podstawie.
+- Źródło dowodu: `prawdziwa`, `atrapa z zapisem` albo `atrapa`, zgodne z linią `droga:` kryterium. `atrapa`, inne niż droga albo brak źródła to „niesprawdzone na żywo”, a werdykt nie jest „gotowe”. Przy przypadku z prototypem Maestro najpierw publikuje naprawdę (skill `prototyp`, „Prawdziwa publikacja po rundzie (tryb autora)”).
+- Ocenę zapisuje narzędziem Write w pliku `/var/lib/factory-serwer/skrzynka/ocena-<change-id>.md`; gdy plik już jest, najpierw czyta go narzędziem Read. Pierwsza linia to `commit:` z polem `commit` zapisu przebiegów, potem linia na przypadek i kryterium:
 
   ```
   commit: <40 znaków sha>
-  - <przypadek> · <kryterium>: przeszło — dowód: <plik:linia albo fragment logu>
+  - <przypadek> · <kryterium>: przeszło — źródło: prawdziwa|atrapa z zapisem|atrapa — dowód: <plik:linia albo fragment logu>
   - <przypadek> · <kryterium>: nie przeszło — <powód> — dowód: <…>
   ```
 
-- Po zapisie Maestro odpisuje sesji w tej samej rozmowie, że ocena jest w skrzynce. Factory czyta ocenę tylko z tego pliku, którego właścicielem jest konto `maestro`; ocena w wiadomości do sesji nie jest oceną. Przy „nie przeszło” Factory poprawia kod albo instrukcję, nigdy kryteria ani dane przykładu, a nowy przebieg na nowym commicie Maestro ocenia od nowa.
+- Po zapisie Maestro odpisuje sesji, że ocena jest w skrzynce. Factory czyta ocenę tylko z tego pliku konta `maestro`. Przy „nie przeszło” Factory poprawia kod albo instrukcję, nigdy kryteria ani dane przykładu, a nowy przebieg Maestro ocenia od nowa.
 
 ### Wiadomość końcowa
 
